@@ -226,7 +226,7 @@ const Attend = () => {
       </div>
 
       <div className="flex gap-1.5 mb-4" role="tablist">
-        {[["sheet", "Attendance sheet"], ["enroll", "Enrollment"]].map(([k, label]) => (
+        {[["sheet", "Attendance & scores"], ["enroll", "Enrollment"]].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`a-chip ${tab === k ? "on" : ""}`}>
             {label}
           </button>

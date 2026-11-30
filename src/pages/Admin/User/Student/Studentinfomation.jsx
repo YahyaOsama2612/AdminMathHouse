@@ -24,6 +24,8 @@ import { TopUpWalletModal } from "./parts/Modals";
 import { CoursesSection, PackagesSection } from "./parts/CoursesPackages";
 import { QuizReportsSection, ExamReportsSection } from "./parts/Reports";
 import { SessionRatingsSection, ExtraHomeworkSection } from "./parts/RatingsHomework";
+import { LiveSessionsSection } from "./parts/LiveSessions";
+import { LiveBalanceSection } from "./parts/LiveBalance";
 import { AvailableTimesCard, StudentNotesCard, availableDaysCount } from "./parts/AvailabilityNotes";
 import { MONEY } from "./parts/shared";
 
@@ -37,6 +39,7 @@ const TABS = [
   { key: "courses", label: "Courses & packages" },
   { key: "quizzes", label: "Quizzes" },
   { key: "exams", label: "Exams" },
+  { key: "live", label: "Live sessions" },
   { key: "ratings", label: "Session ratings" },
   { key: "homework", label: "Extra homework" },
 ];
@@ -249,12 +252,16 @@ const StudentInformation = () => {
       <div className={tab === "courses" ? "space-y-4" : "hidden"}>
         <CoursesSection courses={courses} />
         <PackagesSection packages={packages} />
+        <LiveBalanceSection studentId={id} />
       </div>
       <div className={tab === "quizzes" ? "" : "hidden"}>
         <QuizReportsSection quizzes={quizzes} studentId={id} studentName={reportName} grade={student?.grade?.nameAr} courses={courses} />
       </div>
       <div className={tab === "exams" ? "" : "hidden"}>
         <ExamReportsSection exams={exams} studentId={id} studentName={reportName} grade={student?.grade?.nameAr} />
+      </div>
+      <div className={tab === "live" ? "" : "hidden"}>
+        <LiveSessionsSection studentId={id} studentName={fullName} />
       </div>
       <div className={tab === "ratings" ? "" : "hidden"}>
         <SessionRatingsSection studentId={id} />

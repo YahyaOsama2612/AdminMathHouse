@@ -330,7 +330,7 @@ export const StudentNotesCard = ({ studentId, plan }) => {
         {editingNoteId && <span className="ml-auto text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">Editing a note</span>}
       </div>
 
-      <label className="block">
+      <label className="relative block">
         <span className="sr-only">New note</span>
         <textarea
           rows={3}

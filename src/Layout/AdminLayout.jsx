@@ -265,7 +265,9 @@ const AppLayout = () => {
     && !(barBadges.has("receipts") && ["recharge", "package", "content"].includes(k))).reduce((a, [, n]) => a + n, 0);
 
   return (
-    <div className="flex h-screen font-sans overflow-hidden" style={{ background: "#f8fafc" }}>
+    // relative (here and on <main>): absolutely positioned bits inside a page (e.g. sr-only labels) are placed and
+    // clipped inside the layout, so they can't make the whole page taller and leave white space under it
+    <div className="relative flex h-screen font-sans overflow-hidden" style={{ background: "#f8fafc" }}>
       <aside
         id="sidebar"
         className={`a-side bg-white border-r border-gray-200 flex flex-col h-screen transition-all duration-300 ease-in-out z-50 max-lg:z-[60] max-lg:shadow-2xl fixed inset-y-0 left-0 lg:relative ${showRail ? "rail w-64 lg:w-[4.75rem]" : "w-64"} ${mobileOpen ? "" : "max-lg:-ml-64"}`}
@@ -361,7 +363,7 @@ const AppLayout = () => {
             </NavLink>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8 custom-scrollbar" style={{ background: "#f8fafc" }}>
+        <main className="relative flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8 custom-scrollbar" style={{ background: "#f8fafc" }}>
           <div id="page" className="max-w-[1600px] mx-auto">
             <Outlet />
           </div>
