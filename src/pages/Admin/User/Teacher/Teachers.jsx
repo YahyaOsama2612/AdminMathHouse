@@ -2,15 +2,14 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Pencil, Trash2, KeyRound, CalendarDays, Clock } from "lucide-react";
 import useGet from "@/hooks/useGet";
-import useDelete from "@/hooks/useDelete";
-import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import DeleteTeacherModal from "./DeleteTeacherModal";
 import { Pager } from "@/components/ReusableTable";
 import { SkelRows, fmtDay, fmtTime } from "@/components/admin/kit";
 import { Avatar, CARD_BTN_GRAY, CARD_BTN_RED, LoadError, SearchInput, SELECT } from "../parts/people";
 
 /* Users → Teachers (MathPortal design "teachers"): each card shows the days the teacher shared,
    hours per week, sessions this week, open requests and the next session.
-   GET /api/admin/teacher/overview · DELETE /api/admin/teacher/:id */
+   GET /api/admin/teacher/overview · delete: ./DeleteTeacherModal (teacher + everything of theirs) */
 
 const PAGE = 12;
 const DAYS = [["Saturday", "Sa"], ["Sunday", "Su"], ["Monday", "Mo"], ["Tuesday", "Tu"], ["Wednesday", "We"], ["Thursday", "Th"], ["Friday", "Fr"]];
@@ -25,7 +24,6 @@ const Stat = ({ label, value, warn }) => (
 export default function Teachers() {
   const navigate = useNavigate();
   const { data, loading, refetch, error } = useGet("/api/admin/teacher/overview");
-  const { deleteData } = useDelete();
   const [q, setQ] = useState("");
   const [course, setCourse] = useState("");
   const [shared, setShared] = useState("");
@@ -43,9 +41,6 @@ export default function Teachers() {
   const shown = list.slice((cur - 1) * PAGE, cur * PAGE);
   const set = (fn) => (v) => { fn(v); setPage(1); };
 
-  const confirmDelete = async () => {
-    try { await deleteData(`/api/admin/teacher/${selectedRow.id}`); setSelectedRow(null); refetch(); } catch (err) { console.error(err); }
-  };
 
   const card = (t) => (
     <article key={t.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col min-w-0">
@@ -128,8 +123,10 @@ export default function Teachers() {
         </div>
       )}
 
-      <ConfirmDeleteModal open={!!selectedRow} onClose={() => setSelectedRow(null)} onConfirm={confirmDelete}
-        title="Delete Teacher" description={`Are you sure you want to delete "${selectedRow?.name}"? This can’t be undone.`} />
+      {selectedRow && (
+        <DeleteTeacherModal teacher={selectedRow} onClose={() => setSelectedRow(null)}
+          onDeleted={() => { setSelectedRow(null); refetch(); }} />
+      )}
     </div>
   );
 }
