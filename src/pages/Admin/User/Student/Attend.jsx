@@ -7,7 +7,7 @@ import Errorpage from "@/components/Errorpage";
 import axios from "@/api/api";
 import { Empty, Pill, SkelRows, Stat } from "@/components/admin/kit";
 import { SearchBox } from "./parts/shared";
-import AttendanceSheet from "./parts/AttendanceSheet";
+import StudentReports from "./parts/report/StudentReports";
 
 /* Admin → Students → Content & attendance (MathPortal "attPage" design).
    GET  /api/admin/student/:id/content   → { student, content: [course → chapters → lessons] }
@@ -226,7 +226,7 @@ const Attend = () => {
       </div>
 
       <div className="flex gap-1.5 mb-4" role="tablist">
-        {[["sheet", "Attendance & scores"], ["enroll", "Enrollment"]].map(([k, label]) => (
+        {[["sheet", "Reports & attendance"], ["enroll", "Enrollment"]].map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`a-chip ${tab === k ? "on" : ""}`}>
             {label}
           </button>
@@ -234,7 +234,7 @@ const Attend = () => {
       </div>
 
       {tab === "sheet" ? (
-        <AttendanceSheet studentId={studentId} />
+        <StudentReports studentId={studentId} />
       ) : content.length === 0 ? (
         <Empty title="No content for this student" text="No courses match the student's category and grade." />
       ) : (

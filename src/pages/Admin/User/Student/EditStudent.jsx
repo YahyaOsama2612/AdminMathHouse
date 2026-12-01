@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AddPage from "@/components/AddPage";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 import useGet from "@/hooks/useGet";
 import useLazyGet from "@/hooks/useLazyGet";
 import usePut from "@/hooks/usePut";
@@ -131,16 +133,23 @@ const EditStudent = () => {
       {
         name: "phone",
         label: "Phone",
-        type: "text",
-        placeholder: "Student phone",
+        type: "custom",
+        required: true,
         section: "Account Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678"
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => phoneError(v, { required: true }) || undefined,
       },
       {
         name: "parentphone",
         label: "Parent Phone",
-        type: "text",
-        placeholder: "Parent phone",
+        type: "custom",
         section: "Account Information",
+        helperText: "Optional",
+        // country code + number, saved as "+201012345678"
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => phoneError(v, { required: false }) || undefined,
       },
       {
         name: "category",

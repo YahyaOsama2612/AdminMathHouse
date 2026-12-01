@@ -1,6 +1,6 @@
 // Student profile → Courses & packages → Live session balance (GET /api/admin/student/:id/live-balance).
-// Where the student's live balance came from — packages he paid for, 0 EGP packages, free sessions admin gave
-// (with the reason and who gave them) — which sessions used each, and every session that cost him nothing.
+// Where the student's live balance came from — packages the student paid for, 0 EGP packages, free sessions admin gave
+// (with the reason and who gave them) — which sessions used each, and every session that cost the student nothing.
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Gift, Package, RotateCcw } from "lucide-react";
 import useGet from "@/hooks/useGet";
@@ -71,7 +71,7 @@ export const LiveBalanceSection = ({ studentId }) => {
   const freeUsed = (t.usedFree || 0) + (t.freeReExplanation || 0) + (t.unpaid || 0) + (t.uncharged || 0);
 
   return (
-    <Card title="Live session balance" sub="Where this student's live sessions came from: what he paid for and what was free, and which sessions used each.">
+    <Card title="Live session balance" sub="Where this student's live sessions came from: what was paid for and what was free, and which sessions used each.">
       {loading && !res ? (
         <SkelRows n={4} />
       ) : error ? (

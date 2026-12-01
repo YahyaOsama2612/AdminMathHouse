@@ -31,6 +31,7 @@ const AddExtraHomework = () => {
       ...(formData.targetType === "group" && { targetGroupId: formData.targetGroupId }),
       ...(fileBase64 && { pdf: fileBase64 }),
       ...(formData.link && { link: formData.link }),
+      ...(formData.lessonId && { lessonId: formData.lessonId }),
     };
     await postData(payload, "/api/admin/extra-homework", "Homework added successfully");
     navigate(-1);

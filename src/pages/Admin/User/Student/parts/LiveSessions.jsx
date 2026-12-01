@@ -124,7 +124,7 @@ export const LiveSessionsSection = ({ studentId, studentName }) => {
 
           {covered.total > 0 && (
             <p className="text-xs text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 mb-3">
-              <b>How his attended sessions were covered:</b>{" "}
+              <b>How the attended sessions were covered:</b>{" "}
               {[covered.bought && `${covered.bought} from paid packages`, covered.gift && `${covered.gift} free from balance (admin gifts / 0 EGP packages)`,
                 covered.free && `${covered.free} free Re-Explanation`, covered.unpaid && `${covered.unpaid} with 0 balance`,
                 covered.uncharged && `${covered.uncharged} not charged`].filter(Boolean).join(" · ")}

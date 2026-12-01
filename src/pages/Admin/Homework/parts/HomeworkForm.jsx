@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, FileText, Upload } from "lucide-react";
 import StudentPicker from "@/pages/Admin/Live/Groups/parts/StudentPicker";
+import useGet from "@/hooks/useGet";
 
 /* Add / Edit extra homework (design: ehForm).
    Targets offered = the ones the old form had: individual students or one group.
@@ -16,6 +17,37 @@ export const whenText = (v) => {
   return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 };
 
+/** The lesson this homework belongs to (optional): the student's report shows it on that lesson's row. */
+function LessonPicker({ value, onChange }) {
+  const { data, loading } = useGet("/api/admin/extra-homework/lesson-options");
+  const lessons = useMemo(() => data?.data?.lessons || [], [data]);
+  const [q, setQ] = useState("");
+  const ql = q.trim().toLowerCase();
+  const shown = lessons.filter((l) => l.id === value || !ql || `${l.courseName} ${l.chapterName || ""} ${l.name}`.toLowerCase().includes(ql));
+  const byCourse = shown.reduce((m, l) => ((m[l.courseName] = m[l.courseName] || []).push(l), m), {});
+  if (loading && !lessons.length) return <div className="skel h-20" />;
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div>
+        <label htmlFor="eh-lesson-q" className="a-lbl-f">Search lessons</label>
+        <input id="eh-lesson-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Course or lesson name…" className="a-inp" />
+      </div>
+      <div>
+        <label htmlFor="eh-lesson" className="a-lbl-f">Lesson</label>
+        <select id="eh-lesson" value={value || ""} onChange={(e) => onChange(e.target.value)} className="a-inp">
+          <option value="">No lesson</option>
+          {Object.entries(byCourse).map(([course, list]) => (
+            <optgroup key={course} label={course}>
+              {list.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        {ql && !shown.length && <span className="block text-[11px] text-gray-400 mt-1">No lessons match.</span>}
+      </div>
+    </div>
+  );
+}
+
 export default function HomeworkForm({
   isNew, initial = {}, knownStudents = [], groupOptions = [], groupsLoading, existingPdfUrl, requireStudents = false, onSave, onCancel,
 }) {
@@ -26,6 +58,7 @@ export default function HomeworkForm({
   const [studentIds, setStudentIds] = useState(initial.studentIds || []);
   const [targetGroupId, setTargetGroupId] = useState(initial.targetGroupId || "");
   const [link, setLink] = useState(initial.link || "");
+  const [lessonId, setLessonId] = useState(initial.lessonId || "");
   const [pdfFile, setPdfFile] = useState(null);
   const [removePdf, setRemovePdf] = useState(false);
   const [err, setErr] = useState("");
@@ -55,7 +88,7 @@ export default function HomeworkForm({
     setErr("");
     setSaving(true);
     try {
-      await onSave({ title, description, dueDate, targetType, studentIds, targetGroupId, link }, { pdfFile, removePdf });
+      await onSave({ title, description, dueDate, targetType, studentIds, targetGroupId, link, lessonId }, { pdfFile, removePdf });
     } catch (e) {
       console.error(e);
     } finally {
@@ -134,6 +167,10 @@ export default function HomeworkForm({
             </>
           ), <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-50 text-one">{targetType === "group" ? (group ? group.label : "No group") : `${studentIds.length} student${studentIds.length === 1 ? "" : "s"}`}</span>)}
 
+          {card("Lesson", "Optional — the lesson this homework is for. The student's report shows it on that lesson, after its quizzes (Quiz 3, Quiz 4…).", (
+            <LessonPicker value={lessonId} onChange={setLessonId} />
+          ))}
+
           {card("Resources", "Optional — a worksheet and/or a link.", (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -179,7 +216,7 @@ export default function HomeworkForm({
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-3">Summary</p>
           <p className="font-bold text-gray-900 break-words">{title || "Untitled homework"}</p>
           <dl className="mt-3 space-y-2 text-sm">
-            {[["Due", dueDate ? whenText(dueDate) : "—"], ["Target", targetType === "group" ? "A group" : "Individual students"], ["Students", studentsText], ["File", fileLabel], ["Link", link ? "Yes" : "—"]].map(([k, v]) => (
+            {[["Due", dueDate ? whenText(dueDate) : "—"], ["Target", targetType === "group" ? "A group" : "Individual students"], ["Students", studentsText], ["File", fileLabel], ["Link", link ? "Yes" : "—"], ["Lesson", lessonId ? "Linked" : "—"]].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3"><dt className="text-gray-400">{k}</dt><dd className="font-semibold text-gray-800 text-right truncate">{v}</dd></div>
             ))}
           </dl>

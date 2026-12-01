@@ -50,6 +50,7 @@ const EditExtraHomework = () => {
       // the API removes the stored file when pdf is null; removePdf kept as before
       ...(removePdf && !fileBase64 && { pdf: null, removePdf: true }),
       ...(formData.link && { link: formData.link }),
+      lessonId: formData.lessonId || null, // "No lesson" clears it
     };
     await putData(payload, `/api/admin/extra-homework/${id}`, "Homework updated successfully");
     navigate(-1);
@@ -72,6 +73,7 @@ const EditExtraHomework = () => {
           studentIds: known.map((s) => s.id),
           targetGroupId,
           link: homework.link || "",
+          lessonId: homework.lessonId || "",
         }}
         knownStudents={known}
         groupOptions={groupOptions}
