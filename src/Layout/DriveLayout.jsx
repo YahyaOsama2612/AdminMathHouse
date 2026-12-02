@@ -541,49 +541,35 @@ const DriveLayout = () => {
     }
   };
 
-  // ⬇️ Download a folder (with its sub-folders) as one .zip — PDFs and images; videos stay in the video library
-  const [downloading, setDownloading] = useState({}); // folderId → percent (or -1 while preparing)
+  // ⬇️ Download a folder (with its sub-folders) as one .zip — PDFs and images; videos stay in the video library.
+  // The backend gives a link that works for a few minutes and the browser downloads it itself (its own progress,
+  // any size, nothing held in this page's memory).
+  const [downloading, setDownloading] = useState(null); // id of the folder whose link is being prepared
   const downloadFolder = async (e, folder) => {
     e.stopPropagation();
-    if (downloading[folder.id] !== undefined) return;
-    setDownloading((d) => ({ ...d, [folder.id]: -1 }));
+    if (downloading) return;
+    setDownloading(folder.id);
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${API_URL}/api/drive/folders/${folder.id}/download`, {
+      const response = await fetch(`${API_URL}/api/drive/folders/${folder.id}/download-link`, {
+        method: "POST",
         headers: { Authorization: token ? `Bearer ${token}` : "" },
       });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.message || "Could not download the folder");
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.data?.path) {
+        throw new Error(body?.message || body?.error?.message || "Could not download the folder");
       }
-      const total = Number(response.headers.get("Content-Length")) || 0;
-      const reader = response.body.getReader();
-      const parts = [];
-      let got = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        parts.push(value);
-        got += value.length;
-        if (total) setDownloading((d) => ({ ...d, [folder.id]: Math.min(99, Math.floor((got / total) * 100)) }));
-      }
-      const blob = new Blob(parts, { type: "application/zip" });
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `${String(folder.name || "folder").replace(/[\\/:*?"<>|]/g, " ").trim() || "folder"}.zip`;
+      link.href = `${API_URL}${body.data.path}`;
+      link.download = body.data.name || "folder.zip";
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      toast.success(`“${folder.name}” downloaded`);
+      toast.success(`Downloading “${folder.name}” — see your browser's downloads`);
     } catch (err) {
       toast.error(err.message || "Could not download the folder");
     } finally {
-      setDownloading((d) => {
-        const next = { ...d };
-        delete next[folder.id];
-        return next;
-      });
+      setDownloading(null);
     }
   };
 
@@ -830,18 +816,10 @@ const DriveLayout = () => {
                               className="a-act"
                               title="Download folder (.zip) — PDFs and images; videos are listed, not included"
                               aria-label={`Download folder ${folder.name}`}
-                              disabled={downloading[folder.id] !== undefined}
+                              disabled={!!downloading}
                               onClick={(e) => downloadFolder(e, folder)}
                             >
-                              {downloading[folder.id] !== undefined ? (
-                                downloading[folder.id] >= 0 ? (
-                                  <span className="text-[10px] font-bold tabular-nums">{downloading[folder.id]}%</span>
-                                ) : (
-                                  <Loader2 size={15} className="animate-spin" />
-                                )
-                              ) : (
-                                <Download size={15} />
-                              )}
+                              {downloading === folder.id ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
                             </button>
                             <button
                               className="a-act del"

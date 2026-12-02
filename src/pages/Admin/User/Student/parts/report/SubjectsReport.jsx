@@ -58,8 +58,10 @@ export default function SubjectsReport({ studentId }) {
   const sheet = sheetRes.data?.data;
   const courses = useMemo(() => (Array.isArray(sheet?.courses) ? sheet.courses : []), [sheet]);
   const quizzes = useMemo(() => extractList(reportRes.data), [reportRes.data]);
-  const homework = Array.isArray(sheet?.homework) ? sheet.homework : [];
-  const exams = Array.isArray(sheet?.exams) ? sheet.exams : [];
+  const homework = useMemo(() => (Array.isArray(sheet?.homework) ? sheet.homework : []), [sheet]);
+  const exams = useMemo(() => (Array.isArray(sheet?.exams) ? sheet.exams : []), [sheet]);
+  // enrolled courses / chapters with no lessons added yet
+  const emptyEnrollments = useMemo(() => (Array.isArray(sheet?.emptyEnrollments) ? sheet.emptyEnrollments : []), [sheet]);
   const studentName = sheet?.student?.name || "student";
 
   const [courseId, setCourseId] = useState("");
@@ -193,7 +195,11 @@ export default function SubjectsReport({ studentId }) {
       setSaving(false);
     }
   };
-  const refresh = () => { sheetRes.refetch(); reportRes.refetch(); };
+  const refresh = () => {
+    // refreshing reloads the saved marks, so unsaved ones would be lost
+    if (changes.length && !window.confirm(`You have ${plural(changes.length, "unsaved attendance change")}. Refresh and lose ${changes.length === 1 ? "it" : "them"}?`)) return;
+    sheetRes.refetch(); reportRes.refetch();
+  };
 
   /* ---------- one CSV with everything about this student ---------- */
   const exportCSV = () => {
@@ -226,7 +232,7 @@ export default function SubjectsReport({ studentId }) {
   const attPct = stats.lessons ? Math.round((stats.present / stats.lessons) * 100) : null;
   const colSpan = quizColumns + 3;
 
-  const AttCell = ({ row }) => {
+  const attCell = (row) => {
     if (!row.owned) return <span className="att">—</span>;
     const id = row.key, v = valueOf(id);
     const l = row.lesson;
@@ -266,7 +272,7 @@ export default function SubjectsReport({ studentId }) {
             </>
           ) : <p className="font-semibold text-slate-500">Quizzes without a lesson</p>}
         </td>
-        <td className="text-center"><AttCell row={row} /></td>
+        <td className="text-center">{attCell(row)}</td>
         {Array.from({ length: quizColumns }, (_, i) => {
           const isHw = i >= quizSlots;
           const q = !isHw ? row.quizzes[i] : null;
@@ -315,6 +321,13 @@ export default function SubjectsReport({ studentId }) {
         <SearchBox value={search} onChange={setSearch} placeholder="Search quiz or lesson" className="lg:w-72" />
       </div>
 
+      {emptyEnrollments.length > 0 && !term && (
+        <div className="rp-card mb-4 py-3 text-sm text-slate-600">
+          <span className="font-bold text-slate-800">Enrolled, no lessons added yet:</span>{" "}
+          {emptyEnrollments.map((e) => (e.type === "chapter" && e.courseName ? `${e.courseName} · ${e.name}` : e.name)).join(", ")}
+        </div>
+      )}
+
       {allRows.length ? (
         <>
           <div className="flex flex-wrap items-center justify-end gap-2 mb-2 text-xs font-bold text-slate-500">
@@ -353,8 +366,10 @@ export default function SubjectsReport({ studentId }) {
         </>
       ) : (
         <section className="rp-card text-center py-10">
-          <p className="text-lg font-extrabold text-gray-900 mb-1">{courses.length || quizzes.length ? "Nothing matches" : "Not enrolled in anything yet"}</p>
-          <p className="text-sm text-slate-500">{courses.length || quizzes.length ? "No lessons or quizzes match this subject or search." : "Enroll the student in a course, chapter or lesson from the Enrollment tab."}</p>
+          <p className="text-lg font-extrabold text-gray-900 mb-1">{courses.length || quizzes.length ? "Nothing matches" : emptyEnrollments.length ? "No lessons yet" : "Not enrolled in anything yet"}</p>
+          <p className="text-sm text-slate-500">{courses.length || quizzes.length ? "No lessons or quizzes match this subject or search."
+            : emptyEnrollments.length ? "The student is enrolled, but no lessons were added to those courses or chapters yet."
+            : "Enroll the student in a course, chapter or lesson from the Enrollment tab."}</p>
         </section>
       )}
 

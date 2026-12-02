@@ -83,12 +83,15 @@ export function splitPhone(value, fallbackIso = DEFAULT_COUNTRY) {
   let digits = raw.replace(/\D/g, "");
   const international = raw.startsWith("+") || digits.startsWith("00");
   if (digits.startsWith("00")) digits = digits.slice(2);
-  // a code at the start: always when written with + / 00, or when the rest still looks like a full number
+  // an old Egyptian number saved without its 0 ("1012345678"): Egypt, not a +1 country
+  if (!international && /^1[0-25]\d{8}$/.test(digits)) return { iso: "EG", number: digits };
+  // a code at the start: always when written with + / 00; without them only for countries whose number length we
+  // know and when the rest has exactly that length (so a local number isn't mistaken for a far-away country)
   const byLongestCode = [...COUNTRIES].sort((a, b) => b.dial.length - a.dial.length);
   for (const c of byLongestCode) {
     if (!digits.startsWith(c.dial)) continue;
     const rest = digits.slice(c.dial.length).replace(/^0/, "");
-    if (international || (c.len ? c.len.includes(rest.length) : rest.length >= 8)) {
+    if (international || (!digits.startsWith("0") && c.len && c.len.includes(rest.length))) {
       // shared codes (+1, +7): keep the country picked before if it has the same code
       const iso = countryByIso(fallbackIso).dial === c.dial ? fallbackIso : c.iso;
       return { iso, number: rest };

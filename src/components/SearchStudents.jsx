@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import api from "../api/api";
+import { toast } from "react-hot-toast";
 
 const SEARCH_DEBOUNCE_MS = 400;
 
@@ -56,6 +57,8 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10, showBalance =
       (res?.data?.data?.data || []).forEach((st) => knownStudentsRef.current.set(st.value, { ...knownStudentsRef.current.get(st.value), ...st }));
       setStudents((list) => list.map((st) => knownStudentsRef.current.get(st.value) || st));
       setNamesVersion((v) => v + 1);
+    } catch {
+      toast.error("Could not refresh the balances — try again");
     } finally {
       setRefreshing(false);
     }

@@ -5,7 +5,7 @@ import api from "@/api/api";
 import { Modal, SkelRows } from "@/components/admin/kit";
 
 /* Users → Teachers → Delete.
-   GET    /api/admin/teacher/:id/delete-check → { lessons, questions, chapters, sessions }
+   GET    /api/admin/teacher/:id/delete-check → { lessons, otherTeachersLessons, questions, chapters, sessions, paidCharges }
    DELETE /api/admin/teacher/:id
    Deletes the teacher and everything of theirs: lessons (with questions and students' answers), chapters and
    live sessions (with attendance and ratings). Charges for their upcoming sessions go back to the students. */
@@ -58,6 +58,16 @@ export default function DeleteTeacherModal({ teacher, onClose, onDeleted }) {
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-red-900">
               <p className="font-semibold">This also deletes {parts.join(", ")}.</p>
               <p className="text-xs mt-1">Students' answers, attendance and ratings on them go too. Students charged for an upcoming session of this teacher get the session back.</p>
+              {c.otherTeachersLessons > 0 && (
+                <p className="text-xs mt-2 font-semibold">
+                  {plural(c.otherTeachersLessons, "lesson")} of other teachers {c.otherTeachersLessons === 1 ? "is" : "are"} inside {teacher.name}'s chapters, so {c.otherTeachersLessons === 1 ? "it is" : "they are"} deleted too.
+                </p>
+              )}
+              {c.paidCharges > 0 && (
+                <p className="text-xs mt-2 font-semibold">
+                  {plural(c.paidCharges, "paid live session")} of students will disappear from the reports (students' paid / free counts and this teacher's revenue). Upcoming ones are given back.
+                </p>
+              )}
             </div>
           ) : (
             <p>{teacher.name} has no lessons, chapters or sessions.</p>

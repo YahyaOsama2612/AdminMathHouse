@@ -114,7 +114,7 @@ const StudentInformation = () => {
       if (dashboardTab) dashboardTab.location.href = dashboardUrl;
       else window.open(dashboardUrl, "studentDashboardTab");
       toast.success("Account opened successfully");
-    } catch (err) {
+    } catch {
       if (dashboardTab) dashboardTab.close();
       toast.error("Failed to open account");
     } finally {

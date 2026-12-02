@@ -34,7 +34,7 @@ const EditStudent = () => {
     fetchData: fetchGrades,
   } = useLazyGet();
 
-  const { putData, loading: saving } = usePut(`/api/admin/student/${id}`);
+  const { putData } = usePut(`/api/admin/student/${id}`);
 
   // 🔹 قائمة grades المفلترة (null = استخدم الافتراضية)
   const [filteredGrades, setFilteredGrades] = useState(null);
@@ -139,7 +139,8 @@ const EditStudent = () => {
         helperText: "Pick the country, then type the number",
         // country code + number, saved as "+201012345678"
         render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
-        customValidator: (v) => phoneError(v, { required: true }) || undefined,
+        // a number saved before (even in an old format) can stay as it is, so other fields can still be edited
+        customValidator: (v) => (v && v === (student?.phone || "") ? undefined : phoneError(v, { required: true }) || undefined),
       },
       {
         name: "parentphone",
@@ -149,7 +150,7 @@ const EditStudent = () => {
         helperText: "Optional",
         // country code + number, saved as "+201012345678"
         render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
-        customValidator: (v) => phoneError(v, { required: false }) || undefined,
+        customValidator: (v) => (v && v === (student?.parentphone || "") ? undefined : phoneError(v, { required: false }) || undefined),
       },
       {
         name: "category",
@@ -173,7 +174,7 @@ const EditStudent = () => {
           : "Choose the student's grade",
       },
     ],
-    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange],
+    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange, student?.phone, student?.parentphone],
   );
 
   const onSave = async (formData) => {

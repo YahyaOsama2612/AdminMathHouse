@@ -1,6 +1,6 @@
 // Shared pieces of the student's Reports in admin (Subjects | EXAM | Diagnose) — ported from the student
 // dashboard (student-math/src/pages/Reports/parts.jsx) so admin sees the same design. Styles: .sr in admin.css.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Video, X } from "lucide-react";
 import { SecureVideoPlayer } from "@/Layout/SecureVideoPlayer";
@@ -236,13 +236,29 @@ export const MistakeItem = ({ mistake, index, onOpenPdf, onOpenVideo }) => {
 
 /* ── PDF and video viewers ── */
 
+// Esc closes only the viewer on top (a PDF / video / image opened from a quiz window doesn't close the quiz window
+// too): open viewers form a stack, and one listener — on window, before the windows' own listeners on document —
+// closes the top one and stops the key there.
+const escStack = [];
+const onEscKey = (e) => {
+  if (e.key !== "Escape" || !escStack.length) return;
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  escStack[escStack.length - 1].current();
+};
 const useEscape = (active, onClose) => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!active) return undefined;
-    const onKey = (e) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [active, onClose]);
+    escStack.push(closeRef);
+    if (escStack.length === 1) window.addEventListener("keydown", onEscKey, true);
+    return () => {
+      const i = escStack.indexOf(closeRef);
+      if (i >= 0) escStack.splice(i, 1);
+      if (!escStack.length) window.removeEventListener("keydown", onEscKey, true);
+    };
+  }, [active]);
 };
 
 const ViewerBar = ({ kind, title, onClose, extra }) => (

@@ -13,7 +13,7 @@ const AddStudent = () => {
   const navigate = useNavigate();
 
   // 🔹 جلب دالة الإرسال وحالة التحميل الخاصة بها
-  const { postData, loading: saving, error: postError } = usePost("/api/admin/student");
+  const { postData } = usePost("/api/admin/student");
 
   // 🔹 جلب البيانات الأولية (categories فقط — بدون categoryId)
   const { data: selectData, loading: loadingSelects, error: selectError } = useGet("/api/admin/student/select");

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { ArrowLeft, Check, Gift, Package } from "lucide-react";
@@ -95,6 +95,7 @@ function FreePackage({ studentId, studentName, onGiven }) {
   const [q, setQ] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const sending = useRef(false); // a fast double click mustn't give the packages twice
   const ql = q.trim().toLowerCase();
   const shown = all.filter((p) => (type === "all" || p.type === type) && (!ql || `${p.name} ${p.courseName || ""} ${p.categoryName || ""}`.toLowerCase().includes(ql)));
   const valid = picked.length > 0 && reason.trim().length >= 3;
@@ -107,7 +108,8 @@ function FreePackage({ studentId, studentName, onGiven }) {
 
   const close = () => { if (!saving) { setOpen(false); setPicked([]); setReason(""); setQ(""); } };
   const give = async () => {
-    if (!valid) return;
+    if (!valid || sending.current) return;
+    sending.current = true;
     setSaving(true);
     try {
       const r = await axios.post(`/api/admin/student/${studentId}/free-packages`, { packageIds: picked, reason: reason.trim() });
@@ -118,6 +120,8 @@ function FreePackage({ studentId, studentName, onGiven }) {
     } catch (err) {
       toast.error(errText(err, "Could not give the package"));
       setSaving(false);
+    } finally {
+      sending.current = false;
     }
   };
 
@@ -131,7 +135,7 @@ function FreePackage({ studentId, studentName, onGiven }) {
             {given.map((g) => (
               <li key={g.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
                 <b className="text-amber-700 shrink-0">+{g.number} {TYPE_UNIT[g.type] || ""}</b>
-                <span className="text-gray-800 flex-1 min-w-[140px]"><b>{g.name}</b>{g.reason ? <span className="text-gray-500"> · {g.reason.replace(/^Free package from admin\s*/i, "")}</span> : null}</span>
+                <span className="text-gray-800 flex-1 min-w-[140px]"><b>{g.name}</b>{g.reason ? <span className="text-gray-500"> · {g.reason.replace(/^Free package from admin\s*(\([^)]*\))?\s*:?\s*/i, "")}{g.givenBy ? ` · by ${g.givenBy}` : ""}</span> : null}</span>
                 <span className="text-xs text-gray-400">{fmtDate(g.createdAt)}</span>
               </li>
             ))}
