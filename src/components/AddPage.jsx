@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, X, Upload, AlertCircle, Info } from "lucide-react";
+import { ArrowLeft, Save, X, Upload, AlertCircle, Info, Eye, EyeOff } from "lucide-react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import Select from "react-select";
@@ -37,6 +37,7 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [previews, setPreviews] = useState({});
+  const [shownPasswords, setShownPasswords] = useState({}); // password fields shown as text (eye button)
 
   // Initialize default data with initialData priority
   const [formData, setFormData] = useState(() => {
@@ -179,6 +180,7 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
       </div>
 
       <form
+        autoComplete="off"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!validateForm()) return;
@@ -231,10 +233,12 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
                     </label>
 
                     {/* Inputs logic */}
-                    {["text", "email", "password"].includes(field.type) && (
+                    {["text", "email"].includes(field.type) && (
                       <input
                         type={field.type}
                         name={field.name}
+                        // these forms fill in someone else's details: the browser mustn't put the admin's saved login here
+                        autoComplete={field.autoComplete || "off"}
                         value={formData[field.name] !== undefined && formData[field.name] !== null ? formData[field.name] : ""}
                         placeholder={field.placeholder}
                         disabled={field.disabled}
@@ -242,6 +246,32 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
                         className={`px-3 py-2.5 text-sm rounded-xl border bg-white focus:ring-2 focus:ring-one/10 outline-none transition-all ${errors[field.name] ? "border-red-400" : "border-gray-200 focus:border-one"} ${field.disabled || field.readOnly ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`}
                         onChange={handleChange}
                       />
+                    )}
+
+                    {field.type === "password" && (
+                      <div className="relative">
+                        <input
+                          type={shownPasswords[field.name] ? "text" : "password"}
+                          name={field.name}
+                          // "new-password": the browser doesn't fill in the admin's own saved password
+                          autoComplete="new-password"
+                          value={formData[field.name] !== undefined && formData[field.name] !== null ? formData[field.name] : ""}
+                          placeholder={field.placeholder}
+                          disabled={field.disabled}
+                          readOnly={field.readOnly}
+                          className={`w-full pl-3 pr-11 py-2.5 text-sm rounded-xl border bg-white focus:ring-2 focus:ring-one/10 outline-none transition-all ${errors[field.name] ? "border-red-400" : "border-gray-200 focus:border-one"} ${field.disabled || field.readOnly ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`}
+                          onChange={handleChange}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShownPasswords((p) => ({ ...p, [field.name]: !p[field.name] }))}
+                          className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-one"
+                          aria-label={shownPasswords[field.name] ? "Hide password" : "Show password"}
+                          title={shownPasswords[field.name] ? "Hide password" : "Show password"}
+                        >
+                          {shownPasswords[field.name] ? <EyeOff size={17} /> : <Eye size={17} />}
+                        </button>
+                      </div>
                     )}
 
                     {["number"].includes(field.type) && (

@@ -125,10 +125,13 @@ const EditStudent = () => {
       },
       {
         name: "password",
-        label: "Password",
+        label: "New password",
         type: "password",
-        placeholder: "Leave blank to keep current password",
+        placeholder: "Leave blank to keep the current password",
         section: "Account Information",
+        // the current password can't be shown: it's saved encrypted. Typing one here gives the student a new password.
+        helperText: "The current password is saved encrypted and can't be shown. Type a new one (8+ characters) to change it — the student logs in with it.",
+        customValidator: (v) => (v && String(v).length < 8 ? "At least 8 characters" : undefined),
       },
       {
         name: "phone",
