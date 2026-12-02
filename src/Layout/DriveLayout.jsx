@@ -6,7 +6,7 @@ import useDelete from "../hooks/useDelete";
 import { Toaster, toast } from "react-hot-toast";
 import * as tus from "tus-js-client";
 import {
-  ArrowLeft, ExternalLink, FileText, FileVideo, Folder, FolderPlus, FolderUp,
+  ArrowLeft, Download, ExternalLink, FileText, FileVideo, Folder, FolderPlus, FolderUp,
   Image as ImageIcon, Loader2, Play, Trash2, Upload, X,
 } from "lucide-react";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows } from "@/components/admin/kit";
@@ -541,6 +541,52 @@ const DriveLayout = () => {
     }
   };
 
+  // ⬇️ Download a folder (with its sub-folders) as one .zip — PDFs and images; videos stay in the video library
+  const [downloading, setDownloading] = useState({}); // folderId → percent (or -1 while preparing)
+  const downloadFolder = async (e, folder) => {
+    e.stopPropagation();
+    if (downloading[folder.id] !== undefined) return;
+    setDownloading((d) => ({ ...d, [folder.id]: -1 }));
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${API_URL}/api/drive/folders/${folder.id}/download`, {
+        headers: { Authorization: token ? `Bearer ${token}` : "" },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || "Could not download the folder");
+      }
+      const total = Number(response.headers.get("Content-Length")) || 0;
+      const reader = response.body.getReader();
+      const parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        if (total) setDownloading((d) => ({ ...d, [folder.id]: Math.min(99, Math.floor((got / total) * 100)) }));
+      }
+      const blob = new Blob(parts, { type: "application/zip" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${String(folder.name || "folder").replace(/[\\/:*?"<>|]/g, " ").trim() || "folder"}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      toast.success(`“${folder.name}” downloaded`);
+    } catch (err) {
+      toast.error(err.message || "Could not download the folder");
+    } finally {
+      setDownloading((d) => {
+        const next = { ...d };
+        delete next[folder.id];
+        return next;
+      });
+    }
+  };
+
   const askDelete = (e, item) => {
     e.stopPropagation();
     setItemToDelete(item);
@@ -729,7 +775,7 @@ const DriveLayout = () => {
         {/* Contents */}
         <Card
           title="Contents"
-          sub="Open a folder, play a video, or open a PDF/image in a new tab"
+          sub="Open or download a folder, play a video, or open a PDF/image in a new tab"
           bodyClass="p-0"
         >
           {initialLoading ? (
@@ -779,6 +825,23 @@ const DriveLayout = () => {
                               onClick={(e) => { e.stopPropagation(); setCurrentFolderId(folder.id); }}
                             >
                               <Folder size={15} />
+                            </button>
+                            <button
+                              className="a-act"
+                              title="Download folder (.zip) — PDFs and images; videos are listed, not included"
+                              aria-label={`Download folder ${folder.name}`}
+                              disabled={downloading[folder.id] !== undefined}
+                              onClick={(e) => downloadFolder(e, folder)}
+                            >
+                              {downloading[folder.id] !== undefined ? (
+                                downloading[folder.id] >= 0 ? (
+                                  <span className="text-[10px] font-bold tabular-nums">{downloading[folder.id]}%</span>
+                                ) : (
+                                  <Loader2 size={15} className="animate-spin" />
+                                )
+                              ) : (
+                                <Download size={15} />
+                              )}
                             </button>
                             <button
                               className="a-act del"
