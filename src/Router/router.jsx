@@ -23,6 +23,7 @@ import Attend from "../pages/Admin/User/Student/Attend";
 import UserPackage from "../pages/Admin/User/Package/userpackage";
 import StudentInformation from "../pages/Admin/User/Student/Studentinfomation";
 import CatalogHome from "../pages/Admin/Course/Category/CatalogHome";
+import DriveSync from "../pages/Admin/Course/DriveSync/DriveSync";
 import Category from "../pages/Admin/Course/Category/Category";
 import AddCategory from "../pages/Admin/Course/Category/AddCategory";
 import EditCategory from "../pages/Admin/Course/Category/EditCategory";
@@ -228,6 +229,7 @@ const router = createBrowserRouter([
       { path: "settings/examcode/edit/:id", element: <Editexamcode /> },
 
       { path: "courses/categories", element: <CatalogHome /> },
+      { path: "courses/drive-sync", element: <DriveSync /> },
       { path: "courses/categories/manage", element: <Category /> },
       { path: "courses/categories/add", element: <AddCategory /> },
       { path: "courses/categories/edit/:id", element: <EditCategory /> },

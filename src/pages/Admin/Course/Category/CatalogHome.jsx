@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FolderTree, Plus, Search, BookOpen, FileText, Lightbulb, CheckCircle2 } from "lucide-react";
+import { FolderTree, Plus, Search, BookOpen, FileText, Lightbulb, CheckCircle2, CloudDownload } from "lucide-react";
 import useGet from "@/hooks/useGet";
 import { SkelRows } from "@/components/admin/kit";
 
@@ -65,6 +65,7 @@ export default function CatalogHome() {
           <p className="text-xs text-gray-400">Open a course to manage its chapters, lessons, PDFs, ideas and tasks. Prices are set in Store.</p>
         </div>
         <div className="flex gap-2">
+          <button type="button" onClick={() => navigate("/admin/courses/drive-sync")} className="a-btn"><CloudDownload className="w-4 h-4" /> Sync from Drive</button>
           <button type="button" onClick={() => navigate("/admin/courses/categories/manage")} className="a-btn"><FolderTree className="w-4 h-4" /> Manage categories</button>
           <button type="button" onClick={() => navigate("/admin/courses/courses/add")} className="a-btn primary"><Plus className="w-4 h-4" /> Add course</button>
         </div>
