@@ -367,7 +367,7 @@ export default function SessionForm({
                 </div>
               )}
             </div>
-            <SearchStudents value={formData.userIds} onChange={onStudents} error={errors.userIds} />
+            <SearchStudents value={formData.userIds} onChange={onStudents} error={errors.userIds} showBalance />
 
             {!isExamSession && (
               <CommonLessonsReportView

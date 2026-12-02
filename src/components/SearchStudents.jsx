@@ -3,7 +3,17 @@ import api from "../api/api";
 
 const SEARCH_DEBOUNCE_MS = 400;
 
-const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
+/** Live sessions left → badge colours (0 = red, 1 = amber, more = green). */
+const balanceTone = (n) => (n <= 0 ? "bg-red-50 text-red-700 border-red-200" : n === 1 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-green-50 text-green-700 border-green-200");
+const BalanceBadge = ({ n }) => (
+  <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${balanceTone(n)}`}
+    title={n <= 0 ? "No live sessions left — give free sessions, or the session will be unpaid" : `${n} live session${n === 1 ? "" : "s"} left`}>
+    {n <= 0 ? "0 left" : `${n} left`}
+  </span>
+);
+
+// showBalance: show each student's live sessions left (create / edit session) so admin can give free sessions first
+const SearchStudents = ({ value = [], onChange, error, limit = 10, showBalance = false }) => {
   const [students, setStudents] = useState([]);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({
@@ -36,6 +46,20 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
       })
       .catch(() => missing.forEach((id) => askedRef.current.delete(id)));
   }, [value]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshBalances = async () => {
+    if (!value.length) return;
+    setRefreshing(true);
+    try {
+      const res = await api.get("/api/admin/groups/search-students", { params: { ids: value.join(",") } });
+      (res?.data?.data?.data || []).forEach((st) => knownStudentsRef.current.set(st.value, { ...knownStudentsRef.current.get(st.value), ...st }));
+      setStudents((list) => list.map((st) => knownStudentsRef.current.get(st.value) || st));
+      setNamesVersion((v) => v + 1);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // 🔹 Debounce للبحث: مابنبعتش request مع كل حرف
   useEffect(() => {
@@ -145,13 +169,19 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
 
       {/* who is selected — names with a remove button */}
       {value.length > 0 && (() => {
-        const named = value.map((id) => ({ id, name: String(knownStudentsRef.current.get(id)?.label || "").replace(/\s+/g, " ").trim() }));
+        const named = value.map((id) => {
+          const k = knownStudentsRef.current.get(id);
+          return { id, name: String(k?.label || "").replace(/\s+/g, " ").trim(), balance: k?.liveBalance };
+        });
         const unknown = named.filter((s) => !s.name).length;
+        const empty = showBalance ? named.filter((s) => s.name && typeof s.balance === "number" && s.balance <= 0) : [];
         return (
+          <>
           <div className="-mt-3 flex flex-wrap items-center gap-1.5" aria-label="Selected students">
             {named.filter((s) => s.name).map((s) => (
-              <span key={s.id} className="inline-flex items-center gap-1 max-w-full rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold pl-2.5 pr-1 py-1">
+              <span key={s.id} className={`inline-flex items-center gap-1 max-w-full rounded-full border text-xs font-semibold pl-2.5 pr-1 py-1 ${showBalance && typeof s.balance === "number" && s.balance <= 0 ? "bg-red-50 border-red-200 text-red-700" : "bg-indigo-50 border-indigo-100 text-indigo-700"}`}>
                 <span className="truncate">{s.name}</span>
+                {showBalance && typeof s.balance === "number" && <span className="opacity-80 whitespace-nowrap">· {s.balance <= 0 ? "0 left" : `${s.balance} left`}</span>}
                 <button type="button" onClick={() => toggleSelect(s.id)} className="w-4 h-4 rounded-full hover:bg-indigo-100 flex items-center justify-center shrink-0" aria-label={`Remove ${s.name}`} title="Remove">×</button>
               </span>
             ))}
@@ -159,7 +189,27 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
             {value.length > 1 && (
               <button type="button" onClick={() => emitChange([])} className="text-xs font-semibold text-slate-400 hover:text-red-600 ml-1">Clear all</button>
             )}
+            {showBalance && (
+              <button type="button" onClick={refreshBalances} disabled={refreshing} className="text-xs font-semibold text-indigo-600 hover:underline ml-1 disabled:opacity-50">
+                {refreshing ? "Refreshing…" : "Refresh balances"}
+              </button>
+            )}
           </div>
+          {empty.length > 0 && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+              <p className="font-bold">{empty.length === 1 ? "1 student has" : `${empty.length} students have`} no live sessions left</p>
+              <p className="text-xs text-red-800 mt-0.5">They can still be added. If they attend with 0 sessions, nothing is taken and the session counts as unpaid. To give them a free session first, open their page, use "Give free sessions", then press "Refresh balances".</p>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {empty.map((s) => (
+                  <a key={s.id} href={`/admin/users/packages/${s.id}`} target="_blank" rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-red-200 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100">
+                    Give free sessions · {s.name} ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+          </>
         );
       })()}
 
@@ -206,19 +256,20 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
               <th className="p-4 text-left">Name</th>
               <th className="p-4 text-left">Nickname</th>
               <th className="p-4 text-left">Email</th>
+              {showBalance && <th className="p-4 text-center">Live sessions left</th>}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan="4" className="p-6 text-center text-slate-400">
+                <td colSpan={showBalance ? 5 : 4} className="p-6 text-center text-slate-400">
                   Loading students...
                 </td>
               </tr>
             ) : students.length === 0 ? (
               <tr>
-                <td colSpan="4" className="p-6 text-center text-slate-400">
+                <td colSpan={showBalance ? 5 : 4} className="p-6 text-center text-slate-400">
                   {q ? `No students match "${q}"` : "No students found"}
                 </td>
               </tr>
@@ -247,6 +298,10 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10 }) => {
                   <td className="p-4 text-slate-500">{s.nickname}</td>
 
                   <td className="p-4 text-slate-500">{s.email}</td>
+
+                  {showBalance && (
+                    <td className="p-4 text-center">{typeof s.liveBalance === "number" ? <BalanceBadge n={s.liveBalance} /> : <span className="text-slate-300">—</span>}</td>
+                  )}
                 </tr>
               ))
             )}

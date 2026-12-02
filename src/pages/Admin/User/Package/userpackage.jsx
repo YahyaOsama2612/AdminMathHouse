@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Check, Gift } from "lucide-react";
+import { ArrowLeft, Check, Gift, Package } from "lucide-react";
 import useGet from "@/hooks/useGet";
 import axios from "@/api/api";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows, Stat, errText } from "@/components/admin/kit";
@@ -81,6 +81,110 @@ function FreeSessions({ studentId, studentName, onGiven }) {
   );
 }
 
+/* A package of a course the student is enrolled in, free, with a reason: GET/POST /api/admin/student/:id/free-packages.
+   Recorded as a 0 EGP payment (the reports count it as free) and added to the student's balance. */
+const TYPE_UNIT = { live: "live sessions", exam: "exams", question: "questions" };
+function FreePackage({ studentId, studentName, onGiven }) {
+  const { data, refetch } = useGet(`/api/admin/student/${studentId}/free-packages`);
+  const all = useMemo(() => data?.data?.packages || [], [data]);
+  const given = data?.data?.given || [];
+  const enrolledCourses = data?.data?.enrolledCourses ?? null;
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState([]); // package ids
+  const [type, setType] = useState("all");
+  const [q, setQ] = useState("");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const ql = q.trim().toLowerCase();
+  const shown = all.filter((p) => (type === "all" || p.type === type) && (!ql || `${p.name} ${p.courseName || ""} ${p.categoryName || ""}`.toLowerCase().includes(ql)));
+  const valid = picked.length > 0 && reason.trim().length >= 3;
+  const toggle = (id) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const allShown = shown.length > 0 && shown.every((p) => picked.includes(p.id));
+  const toggleAll = () => setPicked((ids) => (allShown ? ids.filter((id) => !shown.some((p) => p.id === id)) : [...new Set([...ids, ...shown.map((p) => p.id)])]));
+  // what the selected packages add, per balance: "+20 live sessions · +5 exams"
+  const adds = all.filter((p) => picked.includes(p.id)).reduce((m, p) => ({ ...m, [p.type]: (m[p.type] || 0) + Number(p.number || 0) }), {});
+  const addsText = Object.entries(adds).map(([t, n]) => `+${n} ${TYPE_UNIT[t] || t}`).join(" · ");
+
+  const close = () => { if (!saving) { setOpen(false); setPicked([]); setReason(""); setQ(""); } };
+  const give = async () => {
+    if (!valid) return;
+    setSaving(true);
+    try {
+      const r = await axios.post(`/api/admin/student/${studentId}/free-packages`, { packageIds: picked, reason: reason.trim() });
+      toast.success(r.data?.data?.message || `${picked.length} package${picked.length === 1 ? "" : "s"} given for free`);
+      close();
+      setSaving(false);
+      refetch(); onGiven?.();
+    } catch (err) {
+      toast.error(errText(err, "Could not give the package"));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <Card className="mb-4" title={<span className="inline-flex items-center gap-2"><Package size={16} className="text-amber-600" /> Free packages</span>}
+        sub={given.length ? `${given.length} given free so far — 0 EGP in the reports` : "Give a package of the student's courses for free: live, exam or question."}
+        right={<button onClick={() => setOpen(true)} className="a-btn primary !py-1.5"><Gift size={15} /> Give a free package</button>}>
+        {given.length ? (
+          <ul className="divide-y divide-gray-50 -my-2">
+            {given.map((g) => (
+              <li key={g.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                <b className="text-amber-700 shrink-0">+{g.number} {TYPE_UNIT[g.type] || ""}</b>
+                <span className="text-gray-800 flex-1 min-w-[140px]"><b>{g.name}</b>{g.reason ? <span className="text-gray-500"> · {g.reason.replace(/^Free package from admin\s*/i, "")}</span> : null}</span>
+                <span className="text-xs text-gray-400">{fmtDate(g.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-gray-400">No free packages given yet.</p>}
+      </Card>
+
+      {open && (
+        <Modal wide title="Give a free package" onClose={close}
+          actions={<>
+            <button onClick={close} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50">Cancel</button>
+            <button onClick={give} disabled={saving || !valid} className="a-btn primary !py-2">{saving ? "Giving…" : picked.length ? `Give ${picked.length} package${picked.length === 1 ? "" : "s"} free` : "Choose packages"}</button>
+          </>}>
+          <p className="mb-3">Packages of the courses <b>{studentName}</b> is enrolled in. The ones you tick are given with no payment (each recorded as 0 EGP) and added to the balance.</p>
+          <div className="flex flex-wrap gap-2 mb-2">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search package, course or category…" className="a-inp flex-1 min-w-[200px]" />
+            <select value={type} onChange={(e) => setType(e.target.value)} className="a-inp !w-auto">
+              <option value="all">All types</option><option value="live">Live</option><option value="exam">Exam</option><option value="question">Question</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 text-xs">
+            <label className="inline-flex items-center gap-2 font-bold text-gray-700 cursor-pointer">
+              <input type="checkbox" checked={allShown} onChange={toggleAll} disabled={!shown.length} className="w-4 h-4 accent-one" />
+              Select all{ql || type !== "all" ? " shown" : ""} ({shown.length})
+            </label>
+            <span className="text-gray-500">{picked.length ? <><b className="text-gray-800">{picked.length} selected</b> · {addsText}</> : "None selected"}</span>
+          </div>
+          <div className="max-h-72 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-50 mb-3" aria-label="Packages">
+            {shown.map((p) => (
+              <label key={p.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer ${picked.includes(p.id) ? "bg-red-50/60" : "hover:bg-gray-50"}`}>
+                <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} className="w-4 h-4 accent-one" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-semibold text-gray-800 truncate">{p.name}</span>
+                  <span className="block text-[11px] text-gray-400 truncate">{[p.courseName, p.duration ? `${p.duration} days` : ""].filter(Boolean).join(" · ")}</span>
+                </span>
+                <Pill tone={TYPE_TONE[p.type] || "gray"}>{String(p.type || "—").toUpperCase()}</Pill>
+                <span className="text-xs font-bold text-gray-700 whitespace-nowrap w-24 text-right">+{p.number} {TYPE_UNIT[p.type] || ""}</span>
+                <span className="text-xs whitespace-nowrap w-20 text-right"><s className="text-gray-400">{p.price} EGP</s> <b className="text-green-700">Free</b></span>
+              </label>
+            ))}
+            {!shown.length && <p className="px-3 py-6 text-center text-sm text-gray-400">{all.length ? "No packages match." : enrolledCourses === 0 ? "The student isn't enrolled in any course yet — enroll them first (Content & attendance → Enrollment)." : "The student's courses have no packages yet."}</p>}
+          </div>
+          <label className="a-lbl-f" htmlFor="free-pkg-reason">Reason <span className="text-red-500">*</span></label>
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {REASONS.map((r) => <button key={r} type="button" onClick={() => setReason(r)} className={`a-chip ${reason === r ? "on" : ""}`}>{r}</button>)}
+          </div>
+          <input id="free-pkg-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Or write the reason…" className="a-inp" />
+        </Modal>
+      )}
+    </>
+  );
+}
+
 const UserPackage = () => {
   const navigate = useNavigate();
   const { id: studentId } = useParams();
@@ -139,7 +243,12 @@ const UserPackage = () => {
             </div>
           )}
 
-          {student && <FreeSessions studentId={studentId} studentName={student.name} onGiven={refetch} />}
+          {student && (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-4">
+              <FreeSessions studentId={studentId} studentName={student.name} onGiven={refetch} />
+              <FreePackage studentId={studentId} studentName={student.name} onGiven={refetch} />
+            </div>
+          )}
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-3 mb-4 grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search packages…" className={`${sel} col-span-2 md:flex-1 md:min-w-[200px]`} />
