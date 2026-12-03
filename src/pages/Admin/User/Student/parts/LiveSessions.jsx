@@ -81,10 +81,10 @@ export const LiveSessionsSection = ({ studentId, studentName }) => {
 
   const downloadCsv = () => {
     const head = ["Date", "From", "To", "Length (min)", "Session", "Type", "Teacher", "Attendance", "How", "Entered from site",
-      "First join", "Last join", "Times joined", "Minutes late", "Time attended (min, est.)", "Attended %", "Charge", "How it was covered", "Teacher rating", "Teacher comment"];
+      "First join", "Last join", "Times joined", "Minutes late", "Time attended (min, est.)", "Attended %", "Charge", "How it was covered", "Teacher's rating of the student (1–5)", "Teacher's comment", "Student's rating of the session (1–10)", "Student's comment"];
     const rows = list.map((s) => [s.date, s.timeFrom, s.timeTo, s.lengthMinutes, s.name, s.type || "", s.teacherName,
       ATT[s.attendance]?.label || s.attendance, howText(s), s.entered ? "Yes" : "No", s.joinedAt || "", s.lastJoinedAt || "", s.joinCount || 0,
-      s.minutesLate ?? "", s.attendedMinutes ?? "", s.attendedPercent ?? "", chargeLabel(s), s.chargeWhy || "", s.teacherRating ?? "", s.teacherComment || ""]);
+      s.minutesLate ?? "", s.attendedMinutes ?? "", s.attendedPercent ?? "", chargeLabel(s), s.chargeWhy || "", s.teacherStars ?? "", s.teacherComment || "", s.studentRating ?? "", s.studentComment || ""]);
     const esc = (v) => (/[",\n\r]/.test(String(v ?? "")) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + [head, ...rows].map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
@@ -146,7 +146,7 @@ export const LiveSessionsSection = ({ studentId, studentName }) => {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50/60">
                   <tr className="border-b border-gray-100">
-                    <Th>Session</Th><Th>Date & time</Th><Th>Attendance</Th><Th>Joined at</Th><Th>Late</Th><Th>Time attended</Th><Th>Charge</Th><Th right>Rating</Th><Th />
+                    <Th>Session</Th><Th>Date & time</Th><Th>Attendance</Th><Th>Joined at</Th><Th>Late</Th><Th>Time attended</Th><Th>Charge</Th><Th right>Teacher rating</Th><Th />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
@@ -190,7 +190,8 @@ export const LiveSessionsSection = ({ studentId, studentName }) => {
                             {s.chargeKind && s.chargeKind !== "bought" && s.chargeWhy && <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-2">{s.chargeWhy}</p>}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                            {s.teacherRating != null ? <span className="inline-flex items-center gap-1 font-bold text-gray-800"><Star size={13} className="text-amber-500 fill-amber-400" /> {s.teacherRating}</span> : <span className="text-gray-300">—</span>}
+                            {/* the teacher's rating of the student (1–5 stars) */}
+                            {s.teacherStars != null ? <span className="inline-flex items-center gap-1 font-bold text-gray-800" title={s.teacherComment || undefined}><Star size={13} className="text-amber-500 fill-amber-400" /> {s.teacherStars}/5</span> : <span className="text-gray-300">—</span>}
                           </td>
                           <td className="px-2 py-2.5 text-gray-400">{isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</td>
                         </tr>
@@ -208,8 +209,10 @@ export const LiveSessionsSection = ({ studentId, studentName }) => {
                                 <Detail label="Time attended (estimate)">{s.attendedMinutes != null ? `${mins(s.attendedMinutes)} of ${mins(s.lengthMinutes)} (${s.attendedPercent}%)` : ""}</Detail>
                                 {s.how === "marked" && <Detail label="Marked present at">{s.markedAt ? `${stampTime(s.markedAt)} (${day(stampDay(s.markedAt))})` : ""}</Detail>}
                                 <Detail label="How it was covered">{s.chargeWhy || chargeLabel(s) || "No charge"}</Detail>
-                                <Detail label="Teacher rating">{s.teacherRating != null ? `${s.teacherRating}` : ""}</Detail>
-                                <Detail label="Teacher comment">{s.teacherComment}</Detail>
+                                <Detail label="Teacher's rating of the student">{s.teacherStars != null ? `${"★".repeat(s.teacherStars)}${"☆".repeat(5 - s.teacherStars)} (${s.teacherStars}/5)` : "Not rated yet"}</Detail>
+                                <Detail label="Teacher's comment">{s.teacherComment}</Detail>
+                                <Detail label="Student's rating of the session">{s.studentRating != null ? `${s.studentRating}/10` : ""}</Detail>
+                                <Detail label="Student's comment">{s.studentComment}</Detail>
                               </div>
                             </td>
                           </tr>

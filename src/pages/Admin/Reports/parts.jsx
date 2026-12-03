@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ClipboardCheck, Coins, Download, GraduationCap, Search, Star, Users, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ClipboardCheck, Coins, Download, GraduationCap, Search, Star, UserCheck, Users, X } from "lucide-react";
 import api from "@/api/api";
 import { errText } from "@/components/admin/kit";
 
@@ -11,6 +11,7 @@ import { errText } from "@/components/admin/kit";
 const REPORTS = [
   ["students", "Students", Users], ["courses", "Courses", BookOpen], ["teachers", "Teachers", GraduationCap],
   ["payments", "Payments", Coins], ["rates", "Rates", Star], ["extra-homework", "Extra H.W", ClipboardCheck],
+  ["assistants", "Assistants", UserCheck],
 ];
 export function ReportNav() {
   return (

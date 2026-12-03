@@ -11,9 +11,16 @@ import { MAIN_ICONS, SUB_ICONS, SUB_ALIAS } from "./designIcons";
 
 // Our sub-menu labels that differ from the design's icon names.
 const OUR_ALIAS = { "Adjustments": "Promo Codes", "Month-End Close": "Payment Package", "Store prices": "Currency", "Courses": "Courses", "Packages": "Packages" };
+// Sub-menu icons the design doesn't have, in the same solid style: [viewBox, paths]
+const OUR_ICONS = {
+  // a person with a tie
+  Assistants: ["0 0 448 512", ["M224 256c70.7 0 128-57.3 128-128S294.7 0 224 0 96 57.3 96 128s57.3 128 128 128zm95.8 32.6L272 480l-32-136 32-56h-96l32 56-32 136-47.8-191.4C56.9 292 0 350.3 0 422.4V464c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48v-41.6c0-72.1-56.9-130.4-128.2-133.8z"]],
+  // a person with a check mark
+  "My students": ["0 0 640 512", ["M224 256c70.7 0 128-57.3 128-128S294.7 0 224 0 96 57.3 96 128s57.3 128 128 128zm89.6 32h-16.7c-22.2 10.2-46.9 16-72.9 16s-50.6-5.8-72.9-16h-16.7C60.2 288 0 348.2 0 422.4V464c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48v-41.6c0-74.2-60.2-134.4-134.4-134.4zm323-128.4l-27.8-28.1c-4.6-4.7-12.1-4.7-16.8-.1l-104.8 104-45.5-45.8c-4.6-4.7-12.1-4.7-16.8-.1l-28.1 27.9c-4.7 4.6-4.7 12.1-.1 16.8l81.7 82.3c4.6 4.7 12.1 4.7 16.8.1l141.3-140.2c4.6-4.7 4.7-12.2.1-16.8z"]],
+};
 /** The design's solid sidebar icons (main groups 20px, sub-items 16px). */
 function DesignIcon({ set, name }) {
-  const m = set === "main" ? MAIN_ICONS[name] : (SUB_ICONS[name] || SUB_ICONS[SUB_ALIAS[name]] || SUB_ICONS[OUR_ALIAS[name]]);
+  const m = set === "main" ? MAIN_ICONS[name] : (SUB_ICONS[name] || SUB_ICONS[SUB_ALIAS[name]] || SUB_ICONS[OUR_ALIAS[name]] || OUR_ICONS[name]);
   if (!m) return null;
   const size = set === "main" ? 20 : 16;
   return (
@@ -36,8 +43,11 @@ const MENU = [
     { label: "Admin Roles", to: "/admin/admin-roles", module: "roles" },
   ] },
   { id: "users", label: "Users", icon: "users", children: [
+    // only for accounts given it (assistants) — not for "full access" accounts
+    { label: "My students", to: "/admin/my-students", module: "my_students", explicit: true },
     { label: "Students", to: "/admin/users/students", module: "students", also: ["/admin/users/student-information", "/admin/users/packages"] },
     { label: "Parents", to: "/admin/users/parents", module: "parents" },
+    { label: "Assistants", to: "/admin/users/assistants", module: "assistants" },
     { label: "Teachers", to: "/admin/users/teachers", module: "teachers" },
   ] },
   { id: "courses", label: "Courses", icon: "courses", children: [
@@ -65,6 +75,7 @@ const MENU = [
     { label: "Rates", to: "/admin/reports/rates", module: "reports" },
     { label: "Payments", to: "/admin/reports/payments", module: "reports" },
     { label: "Extra H.W", to: "/admin/reports/extra-homework", module: "reports" },
+    { label: "Assistants", to: "/admin/reports/assistants", module: "reports" },
   ] },
   { id: "notifications", label: "Notifications", icon: "notifications", to: "/admin/notifications", module: "notifications" },
   { id: "settings", label: "Settings", icon: "settings", children: [
@@ -132,11 +143,12 @@ const isActive = (path, item) => [item.to, ...(item.also || [])].some((p) => sta
 function readProfile() {
   try { return JSON.parse(localStorage.getItem("admin_profile") || "null"); } catch { return null; }
 }
-/** Empty permissions = full access (super admin). Actions may be strings or { action }. */
-function canView(profile, module) {
+/** Empty permissions = full access (super admin), except items marked `explicit` (only when the module is given).
+    Actions may be strings or { action }. */
+function canView(profile, module, explicit = false) {
   if (!module) return true;
   const perms = profile?.permissions;
-  if (!Array.isArray(perms) || perms.length === 0) return true;
+  if (!Array.isArray(perms) || perms.length === 0) return !explicit;
   const p = perms.find((x) => x.module === module);
   return !!p && (p.actions || []).some((a) => (typeof a === "string" ? a : a?.action) === "View");
 }
@@ -224,7 +236,7 @@ const AppLayout = () => {
   const path = location.pathname;
 
   const menu = useMemo(() => MENU
-    .map((g) => (g.children ? { ...g, children: g.children.filter((c) => canView(profile, c.module)) } : g))
+    .map((g) => (g.children ? { ...g, children: g.children.filter((c) => canView(profile, c.module, c.explicit)) } : g))
     .filter((g) => (g.children ? g.children.length > 0 : canView(profile, g.module))), [profile]);
 
   const activeGroup = menu.find((g) => g.children?.some((c) => isActive(path, c)))?.id || null;

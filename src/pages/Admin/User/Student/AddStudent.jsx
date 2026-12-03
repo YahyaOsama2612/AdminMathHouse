@@ -17,6 +17,13 @@ const AddStudent = () => {
 
   // 🔹 جلب البيانات الأولية (categories فقط — بدون categoryId)
   const { data: selectData, loading: loadingSelects, error: selectError } = useGet("/api/admin/student/select");
+  // assistants (admins with the Assistant role) — one follows many students
+  const { data: assistantsRes } = useGet("/api/admin/assistants/options");
+  const assistantOptions = useMemo(
+    () => [{ value: "", label: "No assistant" }, ...(assistantsRes?.data?.assistants || []).map((a) => ({ value: a.id, label: a.name }))],
+    [assistantsRes],
+  );
+
 
   // 🔹 جلب grades عند اختيار category
   const { data: gradesData, loading: loadingGrades, fetchData: fetchGrades } = useLazyGet();
@@ -152,8 +159,16 @@ const AddStudent = () => {
         section: "Account Information",
         helperText: loadingGrades ? "Loading grades..." : "Choose the student's grade",
       },
+      {
+        name: "assistantId",
+        label: "Assistant",
+        type: "select",
+        options: assistantOptions,
+        section: "Account Information",
+        helperText: "The assistant who follows this student (their reports and risk zone)",
+      },
     ],
-    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange]
+    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange, assistantOptions]
   );
 
   const initialFormValues = useMemo(
@@ -167,6 +182,7 @@ const AddStudent = () => {
       parentphone: "",
       category: "",
       grade: "",
+      assistantId: "",
     }),
     []
   );
@@ -181,6 +197,7 @@ const AddStudent = () => {
       phone: formData.phone || "",
       category: formData.category || null,
       grade: formData.grade || null,
+      assistantId: formData.assistantId || null,
     };
     if (formData.parentphone) payload.parentphone = formData.parentphone;
 

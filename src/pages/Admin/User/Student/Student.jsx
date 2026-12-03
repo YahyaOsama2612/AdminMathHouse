@@ -6,6 +6,7 @@ import useDelete from "@/hooks/useDelete";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import { Pager } from "@/components/ReusableTable";
 import { Pill, SkelRows } from "@/components/admin/kit";
+import { PRIORITY } from "../Assistant/risk";
 import { ActionMenu, Avatar, LoadError, SearchInput, SELECT, ViewSwitch, useStoredState } from "../parts/people";
 
 /* Users → Students (MathPortal design "students").
@@ -55,12 +56,19 @@ const Student = () => {
   const [type, setType] = useState(""); // group | one
   const [verified, setVerified] = useState("");
   const [status, setStatus] = useState("");
+  const [assistant, setAssistant] = useState(""); // assistant id | "none"
   const [sort, setSort] = useState("name");
   const [page, setPage] = useState(1);
   const [selectedRow, setSelectedRow] = useState(null);
 
   const all = useMemo(() => data?.data?.students || [], [data]);
   const courses = useMemo(() => [...new Set(all.flatMap((s) => s.courses))].sort(), [all]);
+  // the assistants who follow these students (for the filter); an assistant only gets their own students anyway
+  const assistants = useMemo(() => {
+    const m = new Map();
+    all.forEach((s) => { if (s.assistantId) m.set(s.assistantId, s.assistantName || "Assistant"); });
+    return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [all]);
   const count = (st) => all.filter((s) => s.status === st).length;
 
   const ql = q.trim().toLowerCase();
@@ -70,21 +78,23 @@ const Student = () => {
       && (!course || s.courses.includes(course))
       && (!type || (type === "group" ? s.groups.length > 0 : s.groups.length === 0))
       && (!verified || (verified === "verified" ? s.isVerified : !s.isVerified))
-      && (!status || s.status === status));
+      && (!status || s.status === status)
+      && (!assistant || (assistant === "none" ? !s.assistantId : assistant === "risk" ? !!s.risk : s.assistantId === assistant)));
     const by = {
       name: (a, b) => a.name.localeCompare(b.name),
       left: (a, b) => (a.status === "No live sessions") - (b.status === "No live sessions") || a.liveBalance - b.liveBalance,
       recent: (a, b) => String(b.lastAttended || "").localeCompare(String(a.lastAttended || "")),
       wallet: (a, b) => b.wallet - a.wallet,
+      risk: (a, b) => (a.risk ? PRIORITY[a.risk].rank : 9) - (b.risk ? PRIORITY[b.risk].rank : 9) || a.name.localeCompare(b.name),
     };
     return out.sort(by[sort]);
-  }, [all, ql, course, type, verified, status, sort]);
+  }, [all, ql, course, type, verified, status, assistant, sort]);
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const cur = Math.min(page, pages);
   const shown = list.slice((cur - 1) * PAGE, cur * PAGE);
   const set = (fn) => (v) => { fn(v); setPage(1); };
-  const filtering = q || course || type || verified || status;
-  const clear = () => { setQ(""); setCourse(""); setType(""); setVerified(""); setStatus(""); setPage(1); };
+  const filtering = q || course || type || verified || status || assistant;
+  const clear = () => { setQ(""); setCourse(""); setType(""); setVerified(""); setStatus(""); setAssistant(""); setPage(1); };
 
   const go = {
     profile: (s) => navigate(`/admin/users/student-information/${s.id}`),
@@ -125,8 +135,12 @@ const Student = () => {
             <p className="font-bold text-gray-900 truncate">{s.name}</p>
             {s.nickname && <p className="text-xs font-extrabold text-one truncate">{s.nickname}</p>}
             <p className="text-[11px] text-gray-400 truncate">{[s.grade, s.country, s.email].filter(Boolean).join(" · ")}</p>
+            {s.assistantName && <p className="text-[11px] text-gray-500 truncate">Assistant: <b className="text-gray-700">{s.assistantName}</b></p>}
           </div>
-          <Pill tone={st.tone}>{st.label}</Pill>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <Pill tone={st.tone}>{st.label}</Pill>
+            {s.risk && <Pill tone={PRIORITY[s.risk].tone}>Risk · {PRIORITY[s.risk].label}</Pill>}
+          </div>
         </div>
         {chips(s)}
         <div className="mt-3">
@@ -162,7 +176,7 @@ const Student = () => {
   const table = () => (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
       <table className="w-full text-sm">
-        <thead><tr>{["Student", "Grade", "Courses", "Type", "Live left", "Wallet", "Status", ""].map((h) => <th key={h} className="a-th">{h}</th>)}</tr></thead>
+        <thead><tr>{["Student", "Grade", "Courses", "Type", "Assistant", "Live left", "Wallet", "Status", ""].map((h) => <th key={h} className="a-th">{h}</th>)}</tr></thead>
         <tbody>
           {shown.map((s) => {
             const st = STATUS[s.status] || STATUS["No live sessions"];
@@ -173,9 +187,10 @@ const Student = () => {
                 <td className="a-td text-xs text-gray-700 whitespace-nowrap">{s.grade || "—"}</td>
                 <td className="a-td text-xs text-gray-600 max-w-[200px]"><span className="line-clamp-2">{s.courses.join(", ") || "—"}</span></td>
                 <td className="a-td text-xs">{s.groups.length ? "Group" : "One-to-one"}</td>
+                <td className="a-td text-xs text-gray-700 whitespace-nowrap">{s.assistantName || <span className="text-gray-400">—</span>}</td>
                 <td className="a-td font-extrabold">{s.status === "No live sessions" ? "—" : s.liveBalance}</td>
                 <td className="a-td text-xs whitespace-nowrap">{s.wallet.toLocaleString("en-US")} EGP</td>
-                <td className="a-td"><Pill tone={st.tone}>{st.label}</Pill></td>
+                <td className="a-td"><div className="flex flex-wrap gap-1"><Pill tone={st.tone}>{st.label}</Pill>{s.risk && <Pill tone={PRIORITY[s.risk].tone}>Risk · {PRIORITY[s.risk].label}</Pill>}</div></td>
                 <td className="a-td"><div className="flex justify-end"><ActionMenu label={`More actions for ${s.name}`} items={menu(s)} /></div></td>
               </tr>
             );
@@ -210,8 +225,14 @@ const Student = () => {
         <select aria-label="Course" value={course} onChange={(e) => set(setCourse)(e.target.value)} className={SELECT}><option value="">All courses</option>{courses.map((c) => <option key={c}>{c}</option>)}</select>
         <select aria-label="Session type" value={type} onChange={(e) => set(setType)(e.target.value)} className={SELECT}><option value="">Group & one-to-one</option><option value="group">In a group</option><option value="one">One-to-one</option></select>
         <select aria-label="Account" value={verified} onChange={(e) => set(setVerified)(e.target.value)} className={SELECT}><option value="">All accounts</option><option value="verified">Verified</option><option value="unverified">Not verified</option></select>
+        <select aria-label="Assistant" value={assistant} onChange={(e) => set(setAssistant)(e.target.value)} className={SELECT}>
+          <option value="">All assistants</option>
+          <option value="risk">In the risk zone</option>
+          <option value="none">No assistant</option>
+          {assistants.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
         <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} className={SELECT}>
-          <option value="name">Sort: Name A–Z</option><option value="recent">Sort: Recently active</option><option value="left">Sort: Fewest sessions left</option><option value="wallet">Sort: Wallet high–low</option>
+          <option value="name">Sort: Name A–Z</option><option value="recent">Sort: Recently active</option><option value="left">Sort: Fewest sessions left</option><option value="wallet">Sort: Wallet high–low</option><option value="risk">Sort: Risk high–low</option>
         </select>
         <div className="col-span-2 md:col-span-1 md:ml-auto"><ViewSwitch value={view} onChange={setView} /></div>
       </div>

@@ -37,6 +37,10 @@ import AddTeacher from "../pages/Admin/User/Teacher/AddTeachers";
 import EditTeacher from "../pages/Admin/User/Teacher/EditTeachers";
 
 import Parent from "../pages/Admin/User/Parent/Parent";
+import Assistants from "../pages/Admin/User/Assistant/Assistants";
+import AssistantBoard from "../pages/Admin/User/Assistant/AssistantBoard";
+import HomeGate from "../pages/Admin/User/Assistant/HomeGate";
+import ReportsAssistants from "../pages/Admin/Reports/ReportsAssistants";
 import AddParent from "../pages/Admin/User/Parent/AddParent";
 import EditParent from "../pages/Admin/User/Parent/EditParent";
 
@@ -193,8 +197,8 @@ const router = createBrowserRouter([
       </SaveRoute>
     ),
     children: [
-      { index: true, element: <Home /> },
-      { path: "Home", element: <Home /> },
+      { index: true, element: <HomeGate /> },
+      { path: "Home", element: <HomeGate /> },
 
       { path: "Admin", element: <Admin /> },
       { path: "Admin/add", element: <AddAdmin /> },
@@ -221,6 +225,9 @@ const router = createBrowserRouter([
       { path: "users/teachers/edit/:id", element: <EditTeacher /> },
 
       { path: "users/parents", element: <Parent /> },
+      { path: "users/assistants", element: <Assistants /> },
+      { path: "users/assistants/:id", element: <AssistantBoard mode="admin" /> },
+      { path: "my-students", element: <AssistantBoard mode="me" /> },
       { path: "users/parents/add", element: <AddParent /> },
       { path: "users/parents/edit/:id", element: <EditParent /> },
 
@@ -309,6 +316,7 @@ const router = createBrowserRouter([
       { path: "reports/rates", element: <ReportsRates /> },
       { path: "reports/payments", element: <ReportsPayments /> },
       { path: "reports/extra-homework", element: <ReportsHomework /> },
+      { path: "reports/assistants", element: <ReportsAssistants /> },
 
       { path: "marketing/popup", element: <Popup /> },
       { path: "marketing/popup/add", element: <AddPopup /> },

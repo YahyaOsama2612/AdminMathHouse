@@ -35,6 +35,13 @@ const EditStudent = () => {
   } = useLazyGet();
 
   const { putData } = usePut(`/api/admin/student/${id}`);
+  // assistants (admins with the Assistant role) — one follows many students
+  const { data: assistantsRes } = useGet("/api/admin/assistants/options");
+  const assistantOptions = useMemo(
+    () => [{ value: "", label: "No assistant" }, ...(assistantsRes?.data?.assistants || []).map((a) => ({ value: a.id, label: a.name }))],
+    [assistantsRes],
+  );
+
 
   // 🔹 قائمة grades المفلترة (null = استخدم الافتراضية)
   const [filteredGrades, setFilteredGrades] = useState(null);
@@ -176,8 +183,16 @@ const EditStudent = () => {
           ? "Loading grades..."
           : "Choose the student's grade",
       },
+      {
+        name: "assistantId",
+        label: "Assistant",
+        type: "select",
+        options: assistantOptions,
+        section: "Account Information",
+        helperText: "The assistant who follows this student (their reports and risk zone)",
+      },
     ],
-    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange, student?.phone, student?.parentphone],
+    [categoriesOptions, gradesOptions, loadingGrades, handleCategoryChange, student?.phone, student?.parentphone, assistantOptions],
   );
 
   const onSave = async (formData) => {
@@ -191,6 +206,7 @@ const EditStudent = () => {
       parentphone: formData.parentphone || "",
       category: formData.category || null,
       grade: formData.grade?.id || formData.grade,
+      assistantId: formData.assistantId || null,
     };
 
     await putData(
@@ -220,6 +236,7 @@ const EditStudent = () => {
         parentphone: student?.parentphone || "",
         category: student?.category || "",
         grade: student?.grade?.id || student?.grade || "",
+        assistantId: student?.assistantId || "",
       }}
     />
   );

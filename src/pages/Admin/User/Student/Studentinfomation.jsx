@@ -15,6 +15,7 @@ import {
   Phone,
   Plus,
   Users,
+  UserCheck,
 } from "lucide-react";
 import api from "@/api/api";
 import useGet from "@/hooks/useGet";
@@ -191,6 +192,7 @@ const StudentInformation = () => {
             <InfoTile icon={<Phone size={17} />} label="Phone number" value={student?.phone} />
             <InfoTile icon={<Users size={17} />} label="Parent phone" value={student?.parentphone} />
             <InfoTile icon={<GraduationCap size={17} />} label="Grade" value={student?.grade?.nameAr} />
+            <InfoTile icon={<UserCheck size={17} />} label="Assistant" value={student?.assistantName || "No assistant"} />
           </div>
         </section>
 
