@@ -22,11 +22,17 @@ const plural = (n, w, ws) => `${n} ${n === 1 ? w : ws || `${w}s`}`;
 
 /** what a lesson adds: "1 PDF · 3 ideas · 12 questions" */
 const addsOf = (items) => {
-  const fresh = items.filter((i) => i.status !== "exists");
+  const repairs = (i) => i.status === "fix" || (i.status === "fill" && /was deleted/.test(i.note || ""));
+  const fresh = items.filter((i) => i.status !== "exists" && !repairs(i));
   const pdf = fresh.filter((i) => i.kind === "lessonPdf" || i.kind === "answersPdf").length;
   const ideas = fresh.filter((i) => i.kind === "idea").length;
   const qs = fresh.filter((i) => i.kind === "question").length;
-  return { pdf, ideas, qs, any: pdf + ideas + qs > 0, text: [pdf && plural(pdf, "PDF"), ideas && plural(ideas, "idea"), qs && plural(qs, "question")].filter(Boolean).join(" · ") };
+  // links to deleted files that the same file uploaded again replaces
+  const fixes = items.filter(repairs).length;
+  return {
+    pdf, ideas, qs, fixes, any: pdf + ideas + qs + fixes > 0,
+    text: [pdf && plural(pdf, "PDF"), ideas && plural(ideas, "idea"), qs && plural(qs, "question")].filter(Boolean).join(" · "),
+  };
 };
 
 export default function DriveSync() {
@@ -269,7 +275,9 @@ export default function DriveSync() {
                     {totals.qs > 0 && <Pill tone="purple">+{plural(totals.qs, "question")}</Pill>}
                   </>
                 )}
+                {preview.summary.repaired > 0 && <Pill tone="green">{plural(preview.summary.repaired, "deleted file")} replaced</Pill>}
                 {preview.summary.alreadyThere > 0 && <Pill>{preview.summary.alreadyThere} already in the course</Pill>}
+                {preview.summary.brokenLeft > 0 && <Pill tone="amber">{plural(preview.summary.brokenLeft, "link")} in the course still point to deleted files</Pill>}
                 {skippedCount > 0 && <Pill tone="amber">{skippedCount} skipped</Pill>}
               </div>
 
@@ -309,7 +317,9 @@ export default function DriveSync() {
                                         <p className="text-[11px] text-gray-400">{l.id ? `In the course already (matched by ${l.matchedTo})` : "New lesson"}</p>
                                       </td>
                                       <td className="a-td text-xs">
-                                        {a.any ? <span className="font-semibold text-gray-700">+ {a.text}</span> : <span className="text-gray-400">Nothing new</span>}
+                                        {a.text && <span className="font-semibold text-gray-700">+ {a.text}</span>}
+                                        {a.fixes > 0 && <span className="block font-semibold text-green-700">{plural(a.fixes, "deleted file")} replaced</span>}
+                                        {!a.any && <span className="text-gray-400">Nothing new</span>}
                                         {l.skipped.length > 0 && <span className="block text-amber-700">{plural(l.skipped.length, "file")} skipped</span>}
                                       </td>
                                       <td className="a-td">
@@ -329,7 +339,8 @@ export default function DriveSync() {
                                               <li key={`i${n}`}>
                                                 <span className="font-bold text-gray-700">{KIND[i.kind]}:</span> {i.name}
                                                 {i.note && <span className="text-gray-400"> — {i.note}</span>}
-                                                {i.status === "fill" && <span className="text-gray-400"> (the lesson has none yet)</span>}
+                                                {i.status === "fill" && !/was deleted/.test(i.note || "") && <span className="text-gray-400"> (the lesson has none yet)</span>}
+                                                {i.status === "fix" && <span className="text-green-700 font-semibold"> · repair</span>}
                                               </li>
                                             ))}
                                             {l.skipped.map((x, n) => (

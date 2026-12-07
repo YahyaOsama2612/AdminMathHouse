@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { API_URL } from "@/api/api";
+import api, { API_URL } from "@/api/api";
 import { isSlidesUrl } from "@/lib/docs";
 import useGet from "../hooks/useGet";
 import usePost from "../hooks/usePost";
@@ -42,6 +42,7 @@ const DriveLayout = () => {
   const [currentFolderId, setCurrentFolderId] = useState(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [itemToDelete, setItemToDelete] = useState(null);
+  const [usage, setUsage] = useState(null); // how many of the files to delete courses use
   const [playingVideo, setPlayingVideo] = useState(null); // 🎬 حالة مشغل الفيديو
 
   // 🎬 دالة رفع الفيديوهات (TUS)
@@ -469,7 +470,9 @@ const DriveLayout = () => {
         : `/api/drive/files/${itemToDelete.id}`;
 
     try {
-      await deleteData(deleteUrl);
+      const res = await deleteData(deleteUrl);
+      // files a course uses were kept (only removed from the Drive)
+      if (res?.data?.summary?.keptInUse || res?.data?.keptInUse) toast(res.data.message, { icon: "🛡️", duration: 6000 });
       setItemToDelete(null);
       refetch();
     } catch {
@@ -580,6 +583,10 @@ const DriveLayout = () => {
   const askDelete = (e, item) => {
     e.stopPropagation();
     setItemToDelete(item);
+    setUsage({ loading: true });
+    api.get(`/api/drive/${item.type === "folder" ? "folders" : "files"}/${item.id}/usage`)
+      .then((r) => setUsage(r.data?.data || null))
+      .catch(() => setUsage(null));
   };
 
   const folders = driveData?.folders || [];
@@ -954,6 +961,17 @@ const DriveLayout = () => {
           <p>
             Delete <span className="font-semibold text-gray-800">“{itemToDelete.name}”</span>? This cannot be undone.
           </p>
+          {usage?.loading && (
+            <p className="mt-3 text-xs text-gray-400 flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> Checking whether courses use {itemToDelete.type === "folder" ? "its files" : "this file"}…</p>
+          )}
+          {usage?.inUse > 0 && (
+            <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+              {itemToDelete.type === "folder"
+                ? <><b>{usage.inUse} of its {usage.files} files</b> are used in courses (lessons, ideas or questions).</>
+                : <><b>This file is used in a course</b> (a lesson, idea or question).</>}
+              {" "}They&apos;ll be kept so students still see them — they only leave the Drive.
+            </p>
+          )}
         </Modal>
       )}
     </div>
