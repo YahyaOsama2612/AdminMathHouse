@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import api from "../api/api";
 import { WAITING_EVENT } from "@/components/admin/kit";
+import { BackgroundBar, BackgroundTasksProvider } from "@/context/BackgroundTasks";
 import { MAIN_ICONS, SUB_ICONS, SUB_ALIAS } from "./designIcons";
 
 // Our sub-menu labels that differ from the design's icon names.
@@ -277,8 +278,10 @@ const AppLayout = () => {
     && !(barBadges.has("receipts") && ["recharge", "package", "content"].includes(k))).reduce((a, [, n]) => a + n, 0);
 
   return (
-    // relative (here and on <main>): absolutely positioned bits inside a page (e.g. sr-only labels) are placed and
-    // clipped inside the layout, so they can't make the whole page taller and leave white space under it
+    // background jobs (a PC folder upload, "Add to course") keep going while the admin moves between pages
+    <BackgroundTasksProvider>
+    {/* relative (here and on <main>): absolutely positioned bits inside a page (e.g. sr-only labels) are placed and
+        clipped inside the layout, so they can't make the whole page taller and leave white space under it */}
     <div className="relative flex h-screen font-sans overflow-hidden" style={{ background: "#f8fafc" }}>
       <aside
         id="sidebar"
@@ -353,6 +356,8 @@ const AppLayout = () => {
       <div id="sb-backdrop" className={mobileOpen ? "on" : ""} onClick={() => setMobileOpen(false)}></div>
 
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        {/* what's uploading / running in the background, at the top of every page */}
+        <BackgroundBar />
         <header className="flex items-center justify-between bg-white border-b border-gray-100 shrink-0 h-16 pl-3 sm:pl-5 pr-4 sm:pr-6 lg:pr-8 gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button onClick={toggleSidebar} className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 shrink-0" title={rail ? "Show sidebar" : "Hide sidebar"} aria-label="Toggle sidebar">
@@ -402,6 +407,7 @@ const AppLayout = () => {
       </nav>
       <Toaster position="top-center" />
     </div>
+    </BackgroundTasksProvider>
   );
 };
 

@@ -1,10 +1,12 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { ChevronDown, ChevronRight, CloudDownload, FolderOpen, Loader2, RefreshCw } from "lucide-react";
 import api from "@/api/api";
 import useGet from "@/hooks/useGet";
 import { Card, Modal, Pill, SkelRows, errText } from "@/components/admin/kit";
+import PcFolderSync from "./PcFolderSync";
+import { useBackgroundTasks } from "@/context/BackgroundTasks";
 
 /* Courses → Sync from Drive.
    What's uploaded to the Drive (admin.mathshouse.net/drive) is added to the course in its own structure:
@@ -96,32 +98,54 @@ export default function DriveSync() {
   const toggle = (set, key) => set((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const canApply = !!preview && !totals.nothing && (!isNew || (newName.trim() && newCategory));
 
+  // "Add" runs on the server as a background job (no time-out on big folders); the top bar follows it on every page
+  const bg = useBackgroundTasks();
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   const apply = async () => {
     setApplying(true);
+    setConfirm(false);
+    const folder = active;
     try {
-      const r = await api.post("/api/admin/courses/drive-sync/apply", {
-        folderId: active.id,
-        courseId: isNew ? null : target,
-        newCourse: isNew ? { name: newName.trim(), categoryId: newCategory } : undefined,
-        skipLessons: [...off],
+      const res = await bg.startSyncJob({
+        folder,
+        courseName: courseName || "the course",
+        body: {
+          folderId: folder.id,
+          courseId: isNew ? null : target,
+          newCourse: isNew ? { name: newName.trim(), categoryId: newCategory } : undefined,
+          skipLessons: [...off],
+        },
       });
-      const res = r.data?.data || {};
-      toast.success(res.message || "Added from the Drive");
-      setConfirm(false);
+      if (!alive.current) return; // left the page: the top bar shows the result
       // a new course now exists: link this folder to it and show what's left
-      if (res.createdCourse) {
+      if (res?.createdCourse) {
         await refetch();
-        setCourseFor((m) => ({ ...m, [active.id]: res.courseId }));
-        await runPreview(active, res.courseId);
+        setCourseFor((m) => ({ ...m, [folder.id]: res.courseId }));
+        await runPreview(folder, res.courseId);
       } else {
-        await runPreview(active);
+        await runPreview(folder);
       }
-    } catch (err) {
-      toast.error(errText(err, "Could not add from the Drive"));
+    } catch {
+      /* the top bar and a toast say what went wrong */
     } finally {
-      setApplying(false);
+      if (alive.current) setApplying(false);
     }
   };
+
+  // opened from the top bar after a PC folder upload: ?folder=<drive folder id>&course=<course id | __new__ | "">
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const fid = params.get("folder");
+    if (!fid || !folders.length) return;
+    const f = folders.find((x) => x.id === fid);
+    if (!f) return;
+    const c = params.get("course") || f.courseId || NEW_COURSE;
+    setCourseFor((m) => ({ ...m, [f.id]: c }));
+    runPreview(f, c);
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, folders]);
 
   return (
     <div>
@@ -135,6 +159,19 @@ export default function DriveSync() {
           </p>
         </div>
         <button type="button" onClick={refetch} className="a-btn" disabled={loading}><RefreshCw className="w-4 h-4" /> Refresh</button>
+      </div>
+
+      {/* a course folder on the PC: uploaded into the Drive, then previewed below */}
+      <div className="mb-4">
+        <PcFolderSync
+          courses={courses}
+          onUploaded={(folder, courseId) => {
+            refetch();
+            setCourseFor((m) => ({ ...m, [folder.id]: courseId }));
+            runPreview(folder, courseId);
+            setTimeout(() => document.getElementById("drive-sync-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+          }}
+        />
       </div>
 
       {/* Drive course folders */}
@@ -192,6 +229,7 @@ export default function DriveSync() {
       </Card>
 
       {/* Preview */}
+      <div id="drive-sync-preview" />
       {active && (
         <Card
           className="mt-4"
