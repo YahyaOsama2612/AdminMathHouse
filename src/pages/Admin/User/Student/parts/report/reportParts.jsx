@@ -1,6 +1,7 @@
 // Shared pieces of the student's Reports in admin (Subjects | EXAM | Diagnose) — ported from the student
 // dashboard (student-math/src/pages/Reports/parts.jsx) so admin sees the same design. Styles: .sr in admin.css.
 import { useEffect, useRef, useState } from "react";
+import { isSlidesUrl } from "@/lib/docs";
 import { createPortal } from "react-dom";
 import { FileText, Video, X } from "lucide-react";
 import { SecureVideoPlayer } from "@/Layout/SecureVideoPlayer";
@@ -287,9 +288,20 @@ export const PdfModal = ({ modal, onClose }) => {
   const embed = toVideoEmbed(modal.url) || modal.url; // Drive links → preview page
   return createPortal(
     <div className="sr-pv" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <ViewerBar kind="PDF" title={modal.title} onClose={onClose}
+      <ViewerBar kind={isSlidesUrl(modal.url) ? "PowerPoint" : "PDF"} title={modal.title} onClose={onClose}
         extra={<a href={modal.url} target="_blank" rel="noreferrer" className="pv-tool text-xs">Open in new tab</a>} />
-      <iframe src={embed} title={modal.title} className="flex-1 w-full border-0 bg-white" />
+      {isSlidesUrl(modal.url) ? (
+        // a PowerPoint (.pptx) can't be shown in this window: download it (students see it drawn in their page)
+        <div className="flex-1 flex items-center justify-center bg-white" onClick={(e) => e.target === e.currentTarget && onClose()}>
+          <div className="text-center p-6">
+            <p className="font-bold text-gray-800 mb-1">PowerPoint file</p>
+            <p className="text-sm text-gray-500 mb-4">Students and teachers see the slides inside their page.</p>
+            <a href={modal.url} target="_blank" rel="noreferrer" download className="pl-btn primary">Download the PowerPoint</a>
+          </div>
+        </div>
+      ) : (
+        <iframe src={embed} title={modal.title} className="flex-1 w-full border-0 bg-white" />
+      )}
     </div>,
     document.body,
   );

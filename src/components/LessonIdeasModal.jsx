@@ -1,4 +1,8 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import * as tus from "tus-js-client";
+import { toast } from "react-hot-toast";
+import api from "@/api/api";
+import { DOC_ACCEPT, isDocFile } from "@/lib/docs";
 import useGet from "@/hooks/useGet";
 import usePost from "@/hooks/usePost";
 import useDelete from "@/hooks/useDelete";
@@ -36,6 +40,11 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
   // Which field the DrivePicker is currently filling:
   // "new-pdf" | "new-video" | "edit-pdf" | "edit-video" | null
   const [pickerTarget, setPickerTarget] = useState(null);
+  // uploads from the computer still running (Add / Save wait for them)
+  const [busy, setBusy] = useState({});
+  const setSlotBusy = (slot) => (on) => setBusy((b) => ({ ...b, [slot]: on }));
+  const uploadingNew = busy["new-pdf"] || busy["new-video"];
+  const uploadingEdit = busy["edit-pdf"] || busy["edit-video"];
 
   // ✅ الـ early return بعد كل الـ hooks
   if (!open) return null;
@@ -181,10 +190,13 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
 
             <DriveFilePicker
               label="PDF"
+              kind="pdf"
               icon="📕"
               url={newFile}
               title={newFileTitle}
               onPick={() => openPicker("new-pdf")}
+              onUploaded={({ url, title }) => { setNewFile(url); setNewFileTitle(title); }}
+              onBusy={setSlotBusy("new-pdf")}
               onClear={() => {
                 setNewFile("");
                 setNewFileTitle("");
@@ -193,10 +205,13 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
 
             <DriveFilePicker
               label="Video"
+              kind="video"
               icon="🎬"
               url={newVideo}
               title={newVideoTitle}
               onPick={() => openPicker("new-video")}
+              onUploaded={({ guid, title }) => { setNewVideo(guid); setNewVideoGuid(guid); setNewVideoTitle(title); }}
+              onBusy={setSlotBusy("new-video")}
               onClear={() => {
                 setNewVideo("");
                 setNewVideoGuid("");
@@ -207,10 +222,10 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
           <div className="flex justify-end">
             <button
               onClick={handleAdd}
-              disabled={adding}
-              className="px-6 py-2 bg-one text-white rounded-lg hover:opacity-90"
+              disabled={adding || uploadingNew}
+              className="px-6 py-2 bg-one text-white rounded-lg hover:opacity-90 disabled:opacity-50"
             >
-              {adding ? "Adding..." : "Add Idea"}
+              {uploadingNew ? "Uploading…" : adding ? "Adding..." : "Add Idea"}
             </button>
           </div>
         </div>
@@ -242,10 +257,13 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
 
                     <DriveFilePicker
                       label="PDF"
+                      kind="pdf"
                       icon="📕"
                       url={editingFile}
                       title={editingFileTitle}
                       onPick={() => openPicker("edit-pdf")}
+                      onUploaded={({ url, title }) => { setEditingFile(url); setEditingFileTitle(title); }}
+                      onBusy={setSlotBusy("edit-pdf")}
                       onClear={() => {
                         setEditingFile("");
                         setEditingFileTitle("");
@@ -254,10 +272,13 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
 
                     <DriveFilePicker
                       label="Video"
+                      kind="video"
                       icon="🎬"
                       url={editingVideo}
                       title={editingVideoTitle}
                       onPick={() => openPicker("edit-video")}
+                      onUploaded={({ guid, title }) => { setEditingVideo(guid); setEditingVideoGuid(guid); setEditingVideoTitle(title); }}
+                      onBusy={setSlotBusy("edit-video")}
                       onClear={() => {
                         setEditingVideo("");
                         setEditingVideoGuid("");
@@ -333,11 +354,11 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
                 {editingId === idea.id ? (
                   <>
                     <button
-                      disabled={updating}
+                      disabled={updating || uploadingEdit}
                       onClick={() => handleUpdate(idea.id)}
-                      className="text-green-600"
+                      className="text-green-600 disabled:opacity-50"
                     >
-                      {updating ? "Saving..." : "Save"}
+                      {uploadingEdit ? "Uploading…" : updating ? "Saving..." : "Save"}
                     </button>
                     <button onClick={resetEditForm} className="text-gray-500">
                       Cancel
@@ -385,42 +406,127 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
   );
 };
 
+/** A video goes straight to the video library (resumable), like the Drive page. Resolves with its id. */
+function uploadVideo(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const title = file.name.replace(/\.[^.]+$/, "") || "Lesson video";
+    api.post("/api/admin/lessons/ideas/upload/video", { title })
+      .then((r) => {
+        const d = r?.data?.data || {};
+        const c = d.uploadCredentials;
+        if (!c?.libraryId || !d.bunnyGuid) throw new Error("Could not start the upload");
+        const up = new tus.Upload(file, {
+          endpoint: "https://video.bunnycdn.com/tusupload",
+          retryDelays: [0, 1000, 3000, 5000],
+          chunkSize: 5 * 1024 * 1024,
+          uploadDataDuringCreation: true,
+          removeFingerprintOnSuccess: true,
+          metadata: { filename: file.name, filetype: file.type, title },
+          headers: {
+            AuthorizationSignature: c.signature,
+            AuthorizationExpire: String(c.expirationTime),
+            VideoId: c.videoId,
+            LibraryId: String(c.libraryId),
+          },
+          onError: reject,
+          onProgress: (sent, total) => onProgress(total ? Math.round((sent / total) * 100) : 0),
+          onSuccess: () => resolve({ guid: d.bunnyGuid, title: d.title || title }),
+        });
+        up.start();
+      })
+      .catch(reject);
+  });
+}
+
+/** A PDF is sent to the server (kept in the Drive folder "Uploaded from lessons"). Resolves with its link. */
+async function uploadPdf(file, onProgress) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("title", file.name.replace(/\.(pdf|pptx)$/i, ""));
+  const r = await api.post("/api/admin/lessons/ideas/upload/pdf", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: (e) => onProgress(e.total ? Math.round((e.loaded / e.total) * 100) : 0),
+  });
+  const d = r?.data?.data || {};
+  if (!d.sourceUrl) throw new Error("Upload failed");
+  return { url: d.sourceUrl, title: d.title || file.name };
+}
+
+const errorText = (err, fallback) =>
+  err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || fallback;
+
 /**
- * Small helper: shows a "Select from Drive" button, or the picked
- * file with a clear (✕) action once something has been chosen.
+ * PDF / video of an idea: pick it from the Drive or upload it from the computer.
+ * Once something is chosen it shows its name, with ✕ to remove it.
  */
-const DriveFilePicker = ({ label, icon, url, title, onPick, onClear }) => {
+const DriveFilePicker = ({ label, kind, icon, url, title, onPick, onUploaded, onBusy, onClear }) => {
+  const input = useRef(null);
+  const [progress, setProgress] = useState(null); // 0–100 while uploading
+
+  const upload = async (file) => {
+    if (!file) return;
+    if (kind === "pdf" && !isDocFile(file)) return toast.error("Choose a PDF or PowerPoint (PPTX) file");
+    if (kind === "pdf" && file.size > 100 * 1024 * 1024) return toast.error("The file is too big (100 MB at most)");
+    if (kind === "video" && !(file.type?.startsWith("video/") || /\.(mp4|mov|mkv|avi|wmv|webm|m4v|mpe?g)$/i.test(file.name))) return toast.error("Choose a video file");
+    setProgress(0);
+    onBusy?.(true);
+    try {
+      const done = kind === "video" ? await uploadVideo(file, setProgress) : await uploadPdf(file, setProgress);
+      onUploaded?.(done);
+      toast.success(kind === "video" ? "Video uploaded — students can watch it once it finishes processing" : /\.pptx$/i.test(file.name) ? "PowerPoint uploaded" : "PDF uploaded");
+    } catch (err) {
+      toast.error(errorText(err, `Could not upload the ${label.toLowerCase()}`));
+    } finally {
+      setProgress(null);
+      onBusy?.(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  const fileInput = (
+    <input ref={input} type="file" className="hidden" accept={kind === "pdf" ? DOC_ACCEPT : "video/*"}
+      onChange={(e) => upload(e.target.files?.[0])} />
+  );
+
+  if (progress !== null) {
+    return (
+      <div className="flex-1 border rounded-lg px-3 py-2 bg-white">
+        <div className="flex items-center justify-between text-xs font-semibold text-gray-600 mb-1">
+          <span>{icon} Uploading {label.toLowerCase()}…</span>
+          <span>{progress}%</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+          <div className="h-full bg-one transition-all" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+    );
+  }
+
   if (!url) {
     return (
-      <button
-        type="button"
-        onClick={onPick}
-        className="flex-1 border border-dashed rounded-lg px-3 py-2 text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 transition-colors text-left"
-      >
-        {icon} Select {label} from Drive
-      </button>
+      <div className="flex-1 border border-dashed rounded-lg px-3 py-2 flex items-center gap-2 min-w-0">
+        <span className="text-sm text-gray-500 shrink-0">{icon} {label}:</span>
+        <button type="button" onClick={onPick}
+          className="text-xs font-bold px-2.5 py-1.5 rounded-md border border-gray-200 bg-white text-gray-700 hover:border-indigo-400 hover:text-indigo-600">
+          From Drive
+        </button>
+        <button type="button" onClick={() => input.current?.click()}
+          className="text-xs font-bold px-2.5 py-1.5 rounded-md border border-gray-200 bg-white text-gray-700 hover:border-indigo-400 hover:text-indigo-600">
+          From PC
+        </button>
+        {fileInput}
+      </div>
     );
   }
 
   return (
-    <div className="flex-1 flex items-center gap-2 border rounded-lg px-3 py-2 bg-white">
+    <div className="flex-1 flex items-center gap-2 border rounded-lg px-3 py-2 bg-white min-w-0">
       <span className="text-lg shrink-0">{icon}</span>
-      <button
-        type="button"
-        onClick={onPick}
-        className="flex-1 text-sm text-left truncate text-gray-700 hover:text-indigo-600"
-        title={title || url}
-      >
-        {title || url}
-      </button>
-      <button
-        type="button"
-        onClick={onClear}
-        className="text-gray-400 hover:text-red-500 shrink-0"
-        aria-label={`Clear ${label}`}
-      >
-        ✕
-      </button>
+      <span className="flex-1 text-sm text-left truncate text-gray-700" title={title || url}>{title || url}</span>
+      <button type="button" onClick={onPick} className="text-[11px] font-bold text-gray-500 hover:text-indigo-600 shrink-0" title="Pick another from the Drive">Drive</button>
+      <button type="button" onClick={() => input.current?.click()} className="text-[11px] font-bold text-gray-500 hover:text-indigo-600 shrink-0" title="Upload another from your computer">PC</button>
+      <button type="button" onClick={onClear} className="text-gray-400 hover:text-red-500 shrink-0" aria-label={`Clear ${label}`}>✕</button>
+      {fileInput}
     </div>
   );
 };

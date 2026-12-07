@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { ArrowLeft, X, Folder, FileText, Film, Image as ImageIcon, File } from "lucide-react";
+import { ArrowLeft, X, Folder, FileText, Film, Image as ImageIcon, File, Presentation } from "lucide-react";
 import useGet from "@/hooks/useGet";
+import { isSlidesUrl } from "@/lib/docs";
 
 /**
  * DrivePicker — browse the Drive folders and pick one file.
@@ -64,8 +65,11 @@ const DrivePicker = ({
   const folders = [...(driveData?.folders || [])].sort((a, b) => byName(a.name, b.name));
   const allFiles = driveData?.files || [];
   // Filter files based on allowedTypes (empty = allow all)
+  // choosing a PDF also lists PowerPoints (.pptx, a "document" in the Drive) — both are accepted everywhere
+  const allowed = (file) => allowedTypes.length === 0 || allowedTypes.includes(file.type?.toLowerCase())
+    || (allowedTypes.includes("pdf") && isSlidesUrl(file.sourceUrl));
   const visibleFiles = allFiles
-    .filter((file) => allowedTypes.length === 0 || allowedTypes.includes(file.type?.toLowerCase()))
+    .filter(allowed)
     .sort((a, b) => byName(a.title, b.title));
   const hiddenFiles = allFiles.length - visibleFiles.length;
 
@@ -84,7 +88,7 @@ const DrivePicker = ({
               <h2 className="font-bold text-gray-800">{title}</h2>
               <p className="text-xs text-gray-400 truncate">
                 {driveData?.currentFolder?.name || "My Drive"}
-                {allowedTypes.length > 0 && <span className="ml-2 font-semibold text-one">· {allowedTypes.join(", ")} only</span>}
+                {allowedTypes.length > 0 && <span className="ml-2 font-semibold text-one">· {allowedTypes.map((t) => (t === "pdf" ? "pdf, pptx" : t)).join(", ")} only</span>}
               </p>
             </div>
           </div>
@@ -115,7 +119,7 @@ const DrivePicker = ({
               ))}
 
               {visibleFiles.map((file) => {
-                const [Icon, fg, bg] = FILE_ICON[file.type?.toLowerCase()] || [File, "#475569", "#f1f5f9"];
+                const [Icon, fg, bg] = isSlidesUrl(file.sourceUrl) ? [Presentation, "#c2410c", "#fff7ed"] : FILE_ICON[file.type?.toLowerCase()] || [File, "#475569", "#f1f5f9"];
                 return (
                   <button
                     type="button"

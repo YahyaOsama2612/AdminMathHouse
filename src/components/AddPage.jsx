@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, X, Upload, AlertCircle, Info, Eye, EyeOff } from "lucide-react";
+import { DOC_ACCEPT } from "@/lib/docs";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import Select from "react-select";
@@ -520,7 +521,7 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
                         className={`relative group border-2 border-dashed rounded-xl p-4 transition-all ${previews[field.name] ? "border-red-500 bg-red-50" : "border-gray-200 hover:border-red-300"}`}
                       >
                         <input
-                          accept="application/pdf"
+                          accept={DOC_ACCEPT}
                           type="file"
                           onChange={(e) => handleFileChange(e, field.name)}
                           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"

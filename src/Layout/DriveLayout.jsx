@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { API_URL } from "@/api/api";
+import { isSlidesUrl } from "@/lib/docs";
 import useGet from "../hooks/useGet";
 import usePost from "../hooks/usePost";
 import useDelete from "../hooks/useDelete";
@@ -7,7 +8,7 @@ import { Toaster, toast } from "react-hot-toast";
 import * as tus from "tus-js-client";
 import {
   ArrowLeft, Download, ExternalLink, FileText, FileVideo, Folder, FolderPlus, FolderUp,
-  Image as ImageIcon, Loader2, Play, Trash2, Upload, X,
+  Image as ImageIcon, Loader2, Play, Presentation, Trash2, Upload, X,
 } from "lucide-react";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows } from "@/components/admin/kit";
 
@@ -24,6 +25,7 @@ const FILE_KIND = {
   pdf: { label: "PDF", tone: "red", Icon: FileText, tile: "bg-red-50 text-red-600" },
   image: { label: "Image", tone: "green", Icon: ImageIcon, tile: "bg-green-50 text-green-600" },
   file: { label: "File", tone: "gray", Icon: FileText, tile: "bg-gray-100 text-gray-500" },
+  slides: { label: "PowerPoint", tone: "amber", Icon: Presentation, tile: "bg-orange-50 text-orange-600" },
 };
 
 const FILE_INPUT =
@@ -171,13 +173,14 @@ const DriveLayout = () => {
 
     const allowedTypes = [
       "application/pdf",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "image/jpeg",
       "image/png",
       "image/gif",
       "image/webp",
     ];
-    if (!allowedTypes.includes(regularFile.type)) {
-      toast.error("Only PDF and Image files are allowed!");
+    if (!allowedTypes.includes(regularFile.type) && !/\.pptx$/i.test(regularFile.name)) {
+      toast.error("Only PDF, PowerPoint and image files are allowed!");
       return;
     }
 
@@ -298,12 +301,13 @@ const DriveLayout = () => {
   const uploadRegularFileTo = async (file, title, folderId) => {
     const allowedTypes = [
       "application/pdf",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "image/jpeg",
       "image/png",
       "image/gif",
       "image/webp",
     ];
-    if (!allowedTypes.includes(file.type)) {
+    if (!allowedTypes.includes(file.type) && !/\.pptx$/i.test(file.name)) {
       throw new Error("Unsupported file type (only PDF and images allowed)");
     }
 
@@ -682,7 +686,7 @@ const DriveLayout = () => {
           </Card>
 
           {/* Upload File (PDF / Images) */}
-          <Card title="Upload file" sub="PDF or image (JPG, PNG, GIF, WebP)">
+          <Card title="Upload file" sub="PDF, PowerPoint (.pptx) or image">
             <form onSubmit={handleUploadRegularFile} className="space-y-3">
               <div>
                 <label htmlFor="dr-ftitle" className="a-lbl-f">File title</label>
@@ -699,7 +703,7 @@ const DriveLayout = () => {
                 <input
                   id="dr-ffile"
                   type="file"
-                  accept=".pdf, image/*"
+                  accept=".pdf,.pptx,image/*"
                   onChange={(e) => setRegularFile(e.target.files[0])}
                   className={FILE_INPUT}
                 />
@@ -715,7 +719,7 @@ const DriveLayout = () => {
           </Card>
 
           {/* Upload Folder */}
-          <Card title="Upload folder" sub="Keeps the sub-folders; videos, PDFs and images">
+          <Card title="Upload folder" sub="Keeps the sub-folders; videos, PDFs, PowerPoints and images">
             <div className="space-y-3">
               <div>
                 <label htmlFor="dr-dir" className="a-lbl-f">Folder</label>
@@ -839,7 +843,7 @@ const DriveLayout = () => {
                     // API returns file.type as "pdf", "image", or "video"
                     const fileType = file.type?.toLowerCase() || "";
                     const isVideo = fileType === "video";
-                    const k = FILE_KIND[fileType] || FILE_KIND.file;
+                    const k = isSlidesUrl(file.sourceUrl) ? FILE_KIND.slides : FILE_KIND[fileType] || FILE_KIND.file;
                     const name = file.title || file.videoTitle;
                     return (
                       <tr key={`file-${file.id}`} className="a-tr cursor-pointer" onClick={() => openFile(file)}>

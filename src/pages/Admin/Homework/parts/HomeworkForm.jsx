@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { DOC_ACCEPT } from "@/lib/docs";
 import { ArrowLeft, FileText, Upload } from "lucide-react";
 import StudentPicker from "@/pages/Admin/Live/Groups/parts/StudentPicker";
 import useGet from "@/hooks/useGet";
@@ -199,7 +200,7 @@ export default function HomeworkForm({
                     <Upload size={18} className="text-gray-400" />
                     <span className="text-sm font-bold text-gray-700">{existingPdfUrl && !removePdf ? "Replace the file" : "Choose a file"}</span>
                     <span className="text-[11px] text-gray-400">PDF · up to {MAX_MB} MB</span>
-                    <input type="file" accept=".pdf,application/pdf" className="sr-only" onChange={pickFile} />
+                    <input type="file" accept={DOC_ACCEPT} className="sr-only" onChange={pickFile} />
                   </label>
                 )}
               </div>
