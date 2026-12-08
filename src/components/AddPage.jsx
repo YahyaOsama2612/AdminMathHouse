@@ -479,7 +479,8 @@ const AddPage = ({ title, fields, onSave, onCancel, initialData }) => {
                             field.onChange(selectedValue, setFormData);
                           }
                         }}
-                        placeholder="Select..."
+                        isClearable={!!field.clearable}
+                        placeholder={field.placeholder || "Select..."}
                       />
                     )}
                     {field.type === "file" && (

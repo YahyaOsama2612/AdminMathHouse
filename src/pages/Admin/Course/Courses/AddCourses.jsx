@@ -55,7 +55,7 @@ const AddCourses = () => {
         label: "Teacher",
         type: "multipleSelect",
         options: teacherOptions,
-        helperText: "You can select more than one teacher",
+        helperText: "Optional · you can select more than one teacher",
       },
 
       { name: "isHaveSemester", label: "Semester", type: "switch",
