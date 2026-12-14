@@ -65,7 +65,7 @@ export default function DriveSync() {
 
   const target = active ? courseFor[active.id] : null;
   const isNew = target === NEW_COURSE;
-  const courseName = isNew ? newName.trim() || active?.name : courses.find((c) => c.id === target)?.name;
+  const courseName = isNew ? newName.trim() || active?.name?.split(" / ").pop() : courses.find((c) => c.id === target)?.name;
 
   const runPreview = async (folder, courseId = courseFor[folder.id]) => {
     setActive(folder);
@@ -247,7 +247,7 @@ export default function DriveSync() {
             <div className="px-5 py-4 border-b border-gray-100 grid gap-3 md:grid-cols-2">
               <label className="block">
                 <span className="a-lbl-f">New course name</span>
-                <input value={newName} onChange={(e) => setNewName(e.target.value)} className="a-inp" placeholder={active.name} />
+                <input value={newName} onChange={(e) => setNewName(e.target.value)} className="a-inp" placeholder={active.name.split(" / ").pop()} />
               </label>
               <label className="block">
                 <span className="a-lbl-f">Category</span>
