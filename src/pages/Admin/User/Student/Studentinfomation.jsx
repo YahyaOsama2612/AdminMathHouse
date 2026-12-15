@@ -27,7 +27,7 @@ import { QuizReportsSection, ExamReportsSection } from "./parts/Reports";
 import { SessionRatingsSection, ExtraHomeworkSection } from "./parts/RatingsHomework";
 import { LiveSessionsSection } from "./parts/LiveSessions";
 import { LiveBalanceSection } from "./parts/LiveBalance";
-import { AvailableTimesCard, StudentNotesCard, availableDaysCount } from "./parts/AvailabilityNotes";
+import { AvailableTimesCard, FreeTimesModal, StudentNotesCard, availableDaysCount } from "./parts/AvailabilityNotes";
 import { MONEY } from "./parts/shared";
 
 /* Admin → Users → Students → student profile (MathPortal "student-profile" design).
@@ -92,10 +92,11 @@ const StudentInformation = () => {
   const [walletModal, setWalletModal] = useState(null); // "deposit" | "withdrawal" | null
   const [walletOverride, setWalletOverride] = useState(null);
   const [tab, setTab] = useState("overview");
+  const [freeTimesOpen, setFreeTimesOpen] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { data: response, loading, error } = useGet(id ? `/api/admin/student/${id}` : null);
+  const { data: response, loading, error, refetch: refetchStudent } = useGet(id ? `/api/admin/student/${id}` : null);
   const { data: quizResponse } = useGet(id ? `/api/admin/reports/${id}/quizzes` : null);
   const { data: examResponse } = useGet(id ? `/api/admin/reports/${id}/exams` : null);
 
@@ -123,7 +124,8 @@ const StudentInformation = () => {
     }
   };
 
-  if (loading || (!response && !error && id)) return <ProfileSkeleton />;
+  // the skeleton only on the first load (a reload after saving keeps the page as it is)
+  if ((loading && !response) || (!response && !error && id)) return <ProfileSkeleton />;
   if (error) return <Errorpage error={error} />;
   if (!student) return <Empty title="No student data found." text="This student may have been removed." />;
 
@@ -248,7 +250,7 @@ const StudentInformation = () => {
 
       {/* Sections stay mounted so each loads once and keeps its search / forms when switching tabs. */}
       <div className={tab === "overview" ? "grid grid-cols-1 xl:grid-cols-2 gap-4" : "hidden"}>
-        <AvailableTimesCard student={student} studentName={fullName} onEdit={() => navigate("/admin/live/availability-plans")} />
+        <AvailableTimesCard student={student} studentName={fullName} onEdit={() => setFreeTimesOpen(true)} />
         <StudentNotesCard studentId={id || student?.id} plan={student?.availabilityPlans?.[0]} />
       </div>
       <div className={tab === "courses" ? "space-y-4" : "hidden"}>
@@ -271,6 +273,10 @@ const StudentInformation = () => {
       <div className={tab === "homework" ? "" : "hidden"}>
         <ExtraHomeworkSection studentId={id} />
       </div>
+
+      {freeTimesOpen && (
+        <FreeTimesModal studentId={id} studentName={fullName} onClose={() => setFreeTimesOpen(false)} onSaved={refetchStudent} />
+      )}
 
       {walletModal && (
         <TopUpWalletModal

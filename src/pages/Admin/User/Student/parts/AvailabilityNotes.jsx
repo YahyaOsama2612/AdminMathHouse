@@ -1,12 +1,13 @@
-// "Available times" (from the student record) and admin notes
+// "Available times" (from the student record), the window to set them, and admin notes
 // (GET/POST /api/admin/notes/:studentId, PUT/DELETE /api/admin/notes/:studentId/:noteId).
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { Clock, Pencil, Pin, Trash2 } from "lucide-react";
+import { Check, Clock, Pencil, Pin, Trash2 } from "lucide-react";
 import api from "@/api/api";
 import useGet from "@/hooks/useGet";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
-import { SkelRows } from "@/components/admin/kit";
+import { Modal, SkelRows, errText, fmtTime } from "@/components/admin/kit";
 
 /* ------------------------------------------------------------------ */
 /* Available times                                                     */
@@ -100,7 +101,7 @@ export const AvailableTimesCard = ({ student, studentName, onEdit }) => {
             onClick={onEdit}
             className="ml-auto h-9 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:border-[#7d0a0a] hover:text-one inline-flex items-center gap-1.5"
           >
-            <Clock size={14} /> Edit times
+            <Clock size={14} /> Set free times
           </button>
         )}
       </div>
@@ -146,12 +147,146 @@ export const AvailableTimesCard = ({ student, studentName, onEdit }) => {
 
       {srcKey === "sample" ? (
         <p className="text-[11px] text-gray-400 mt-3">
-          These are sample times{studentName ? ` — use Edit times to set ${studentName}’s real times` : ""}.
+          These are sample times{studentName ? ` — use Set free times to set ${studentName}’s real times` : ""}.
         </p>
       ) : srcKey === "missing" ? (
-        <p className="text-[11px] text-red-600 mt-3">No times yet{onEdit ? " — use Edit times to add them" : ""}.</p>
+        <p className="text-[11px] text-red-600 mt-3">No times yet{onEdit ? " — use Set free times to add them" : ""}.</p>
       ) : null}
     </section>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Set the student's free times (GET / PUT /api/admin/student/:id/availability) */
+/* ------------------------------------------------------------------ */
+
+/** The admin's own weekly time slots (Live → Time Slots), by day: tick the ones the student can come in. */
+export const FreeTimesModal = ({ studentId, studentName, onClose, onSaved }) => {
+  const { data, loading, error } = useGet(studentId ? `/api/admin/student/${studentId}/availability` : null);
+  const info = data?.data ?? data;
+  const slots = useMemo(() => (Array.isArray(info?.slots) ? info.slots : []), [info]);
+  const [picked, setPicked] = useState(null); // null until the student's current times arrive
+  const chosen = picked ?? new Set(info?.selectedSlotIds || []);
+  const [saving, setSaving] = useState(false);
+
+  const byDay = useMemo(() => {
+    const m = Object.fromEntries(DAYS.map((d) => [d, []]));
+    slots.forEach((s) => m[s.dayOfWeek]?.push(s));
+    return m;
+  }, [slots]);
+
+  const toggle = (ids, on) => {
+    const next = new Set(chosen);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    setPicked(next);
+  };
+
+  const save = async () => {
+    try {
+      setSaving(true);
+      const res = await api.put(`/api/admin/student/${studentId}/availability`, { slotIds: [...chosen] });
+      toast.success(res?.data?.data?.message || res?.data?.message || "Free times saved");
+      onSaved?.();
+      onClose();
+    } catch (err) {
+      toast.error(errText(err, "Could not save the free times"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const name = studentName || "the student";
+  const other = info?.otherTimes || [];
+
+  return (
+    <Modal
+      title={`Free times — ${name}`}
+      onClose={onClose}
+      wide
+      actions={
+        slots.length > 0 && (
+          <>
+            <span className="mr-auto self-center text-xs font-semibold text-gray-500">
+              {chosen.size} {chosen.size === 1 ? "time" : "times"} chosen
+            </span>
+            <button type="button" className="a-btn" onClick={onClose}>Cancel</button>
+            <button type="button" className="a-btn primary" onClick={save} disabled={saving || picked === null}>
+              {saving ? "Saving..." : "Save free times"}
+            </button>
+          </>
+        )
+      }
+    >
+      <p className="mb-4">
+        Tick the times {name} can come. These are your time slots; the times you save wait in the Planner for you to add sessions in them.
+      </p>
+      {loading || (!info && !error) ? (
+        <SkelRows n={4} />
+      ) : error ? (
+        <p className="text-red-600 text-sm">Couldn't load the time slots.</p>
+      ) : !slots.length ? (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-amber-900">
+          You have no active time slots yet.{" "}
+          <Link to="/admin/live/availability-slots" className="font-bold underline">Add them in Time Slots</Link>, then set {name}'s free times here.
+        </div>
+      ) : (
+        <>
+          {info?.plan?.status === "accepted" && (
+            <p className="mb-3 rounded-xl bg-blue-50 text-blue-800 px-3 py-2 text-xs">
+              {name}'s current plan is already accepted with its sessions. Saving new times starts a new plan; the accepted one stays as it is.
+            </p>
+          )}
+          <ul className="divide-y divide-gray-100 border border-gray-100 rounded-xl">
+            {DAYS.map((d) => {
+              const list = byDay[d] || [];
+              const allOn = list.length > 0 && list.every((s) => chosen.has(s.id));
+              return (
+                <li key={d} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                  <button
+                    type="button"
+                    disabled={!list.length}
+                    onClick={() => toggle(list.map((s) => s.id), !allOn)}
+                    className={`w-28 text-left text-sm font-bold ${list.length ? "text-gray-900 hover:text-one" : "text-gray-300"}`}
+                    title={list.length ? (allOn ? "Untick the whole day" : "Tick the whole day") : "No time slots on this day"}
+                  >
+                    {d}
+                  </button>
+                  <span className="flex-1 flex flex-wrap gap-1.5 min-w-0">
+                    {list.length ? (
+                      list.map((s) => {
+                        const on = chosen.has(s.id);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggle([s.id], !on)}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                              on ? "bg-one text-white border-[#7d0a0a]" : "bg-white text-gray-600 border-gray-200 hover:border-[#7d0a0a] hover:text-one"
+                            }`}
+                          >
+                            {on && <Check size={13} />}
+                            {fmtTime(s.timeFrom)} – {fmtTime(s.timeTo)}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <span className="text-xs text-gray-300">No time slots</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {other.length > 0 && (
+            <p className="mt-3 text-xs text-gray-500">
+              {name} also has {other.length === 1 ? "a time" : "times"} that {other.length === 1 ? "is" : "are"} no longer one of your slots (
+              {other.map((s) => `${s.dayOfWeek} ${fmtTime(s.timeFrom)}–${fmtTime(s.timeTo)}`).join(", ")}). Saving keeps only the times ticked above.
+            </p>
+          )}
+        </>
+      )}
+    </Modal>
   );
 };
 
