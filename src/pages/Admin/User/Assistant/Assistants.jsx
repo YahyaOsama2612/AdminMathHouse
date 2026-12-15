@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { ChevronRight, Eye, EyeOff, Plus, RefreshCw } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import api from "@/api/api";
 import useGet from "@/hooks/useGet";
 import { Modal, Pill, SkelRows, errText } from "@/components/admin/kit";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import { Avatar, LoadError, SearchInput, statusLabel, statusTone } from "../parts/people";
 import { PRIORITY } from "./risk";
 
 /* Users → Assistants. An assistant is an admin with the "Assistant" role: they log in to this admin site and see only
    the students linked to them (Add / Edit student → Assistant), their progress and the risk zone.
    GET  /api/admin/assistants  → { assistants: [{ id, name, email, phoneNumber, status, students, atRisk, high, medium, low }], unassignedStudents }
-   POST /api/admin/assistants  { name, email, phoneNumber, password } → a new assistant account */
+   POST /api/admin/assistants  { name, email, phoneNumber, password } → a new assistant account
+   PUT  /api/admin/assistants/:id { name, email, phoneNumber, status, password? } → edit (a new password or inactive logs them out)
+   DELETE /api/admin/assistants/:id → delete the account (their students stay, without an assistant) */
 
 export default function Assistants() {
   const navigate = useNavigate();
@@ -20,6 +23,19 @@ export default function Assistants() {
   const unassigned = data?.data?.unassignedStudents ?? 0;
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const remove = async () => {
+    const a = removing;
+    setRemoving(null);
+    try {
+      const r = await api.delete(`/api/admin/assistants/${a.id}`);
+      toast.success(r?.data?.data?.message || `${a.name} was deleted`);
+      refetch();
+    } catch (err) {
+      toast.error(errText(err, "Could not delete the assistant"));
+    }
+  };
 
   const ql = q.trim().toLowerCase();
   const shown = list.filter((a) => !ql || `${a.name} ${a.email} ${a.phoneNumber}`.toLowerCase().includes(ql));
@@ -90,7 +106,13 @@ export default function Assistants() {
                           </div>
                         ) : <span className="text-xs text-gray-400">None</span>}
                       </td>
-                      <td className="a-td"><div className="flex justify-end"><ChevronRight size={16} className="text-gray-400" /></div></td>
+                      <td className="a-td">
+                        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" onClick={() => setEditing(a)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50" title="Edit assistant" aria-label={`Edit ${a.name}`}><Pencil size={15} /></button>
+                          <button type="button" onClick={() => setRemoving(a)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-600 hover:bg-red-50" title="Delete assistant" aria-label={`Delete ${a.name}`}><Trash2 size={15} /></button>
+                          <ChevronRight size={16} className="text-gray-400 ml-1" />
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -100,6 +122,14 @@ export default function Assistants() {
       </section>
 
       {adding && <AddAssistantModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); refetch(); }} />}
+      {editing && <EditAssistantModal assistant={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refetch(); }} />}
+      <ConfirmDeleteModal
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        onConfirm={remove}
+        title={removing ? `Delete ${removing.name}?` : "Delete assistant?"}
+        description={removing ? `${removing.name} can no longer log in${removing.students ? `, and their ${removing.students} student${removing.students === 1 ? "" : "s"} will have no assistant until you link them to another one` : ""}. This can’t be undone.` : ""}
+      />
     </div>
   );
 }
@@ -147,6 +177,65 @@ function AddAssistantModal({ onClose, onDone }) {
             </button>
           </div>
         </label>
+      </form>
+    </Modal>
+  );
+}
+
+function EditAssistantModal({ assistant, onClose, onDone }) {
+  const [f, setF] = useState({
+    name: assistant.name || "", email: assistant.email || "", phoneNumber: assistant.phoneNumber || "",
+    status: assistant.status === "inactive" ? "inactive" : "active", password: "",
+  });
+  const [show, setShow] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const valid = f.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && f.phoneNumber.trim() && (!f.password || f.password.length >= 8);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const body = { name: f.name.trim(), email: f.email.trim(), phoneNumber: f.phoneNumber.trim(), status: f.status, ...(f.password ? { password: f.password } : {}) };
+      const r = await api.put(`/api/admin/assistants/${assistant.id}`, body);
+      toast.success(r?.data?.data?.message || "Assistant updated");
+      onDone();
+    } catch (err) {
+      toast.error(errText(err, "Could not save the assistant"));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Edit ${assistant.name}`}
+      onClose={() => !saving && onClose()}
+      actions={
+        <>
+          <button type="button" onClick={onClose} disabled={saving} className="a-btn">Cancel</button>
+          <button type="button" onClick={save} disabled={saving || !valid} className="a-btn primary">{saving ? "Saving…" : "Save changes"}</button>
+        </>
+      }
+    >
+      <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (valid) save(); }} className="space-y-3">
+        <label className="block"><span className="a-lbl-f">Name</span><input value={f.name} onChange={set("name")} className="a-inp" autoComplete="off" /></label>
+        <label className="block"><span className="a-lbl-f">Email</span><input type="email" value={f.email} onChange={set("email")} className="a-inp" autoComplete="off" /></label>
+        <label className="block"><span className="a-lbl-f">Phone</span><input value={f.phoneNumber} onChange={set("phoneNumber")} className="a-inp" autoComplete="off" /></label>
+        <label className="block">
+          <span className="a-lbl-f">Status</span>
+          <select value={f.status} onChange={set("status")} className="a-inp">
+            <option value="active">Active — can log in</option>
+            <option value="inactive">Inactive — can’t log in</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="a-lbl-f">New password (optional, 8+ characters)</span>
+          <div className="relative">
+            <input type={show ? "text" : "password"} value={f.password} onChange={set("password")} className="a-inp !pr-11" autoComplete="new-password" placeholder="Leave empty to keep the current password" />
+            <button type="button" onClick={() => setShow((v) => !v)} className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-one" aria-label={show ? "Hide password" : "Show password"}>
+              {show ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+        </label>
+        <p className="text-[11px] text-gray-400">A new password, or Inactive, logs them out of every device.</p>
       </form>
     </Modal>
   );
