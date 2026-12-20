@@ -151,8 +151,21 @@ const AddSessions = () => {
     setFormData((prev) => ({ ...prev, lessonIds: [], lessonsFullDetails: [] }));
   };
 
+  // Ticking a student in "Search & select students" picks them for the session: "Specific students" switches on
+  // (it used to stay off, so the tick did nothing), and "Group" switches off when no group was chosen.
   const handleStudentsChange = (ids) => {
-    handleSelectChange("userIds", ids);
+    const members = new Set(groupMembers.map((s) => s.id || s.studentId));
+    setFormData((prev) => {
+      const added = ids.filter((id) => !prev.userIds.includes(id));
+      const outsideGroup = added.some((id) => !(prev.assignToGroup && prev.groupId && members.has(id)));
+      const turnOn = outsideGroup && !prev.assignToStudents;
+      return {
+        ...prev,
+        userIds: ids,
+        ...(turnOn ? { assignToStudents: true, ...(prev.assignToGroup && !prev.groupId ? { assignToGroup: false } : {}) } : {}),
+      };
+    });
+    if (errors.userIds || errors.assignmentTarget || errors.groupId) setErrors((prev) => ({ ...prev, userIds: "", assignmentTarget: "", groupId: "" }));
     setCommonLessonsData(null);
     setAttendanceStudents([]);
   };
