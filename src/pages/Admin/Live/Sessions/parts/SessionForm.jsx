@@ -199,6 +199,14 @@ export default function SessionForm({
               <FieldError msg={errors.teacherId} />
             </div>
 
+            {mode === "edit" ? (
+              <div>
+                <span className="a-lbl-f">Schedule</span>
+                <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
+                  {formData.isWeeklyClass ? "One class of a weekly series — changes apply to this class only." : "One class"}
+                </p>
+              </div>
+            ) : (
             <div>
               <span className="a-lbl-f">Schedule <Req /></span>
               <div className="flex bg-gray-50 border border-gray-200 rounded-xl p-1">
@@ -209,6 +217,7 @@ export default function SessionForm({
                 ))}
               </div>
             </div>
+            )}
           </div>
         </Section>
 

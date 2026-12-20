@@ -191,7 +191,9 @@ const EditSessions = () => {
 
       setFormData({
         name: session.name || "",
-        scheduleType: session.scheduleType || "once",
+        // the form edits this one class (date + time), also when it belongs to a weekly series
+        scheduleType: "once",
+        isWeeklyClass: session.scheduleType === "repeat",
         sessionRelationalType: sessionType,
         examId: sessionExamId,
         examCategoryId: targetCategoryId || "",
@@ -202,9 +204,7 @@ const EditSessions = () => {
         assignToStudents: hasStudents,
         groupId: mappedGroupId,
         teacherId: session.teacherId || "",
-        sessionDate: session.sessionDate
-          ? session.sessionDate.split("T")[0]
-          : "",
+        sessionDate: (session.sessionDate || session.startDate || "").split("T")[0],
         // الوقت جاي صح من الباك اند، فبيتحط في الفورم زي ما هو
         timeFrom: session.timeFrom || "",
         timeTo: session.timeTo || "",
@@ -357,15 +357,11 @@ const EditSessions = () => {
     )
       tempErrors.lessonIds = "At least one lesson must be selected";
 
-    if (formData.scheduleType === "once") {
-      if (!formData.sessionDate)
-        tempErrors.sessionDate = "Session date is required";
-      if (!formData.timeFrom) tempErrors.timeFrom = "From time is required";
-      if (!formData.timeTo) tempErrors.timeTo = "To time is required";
-    } else {
-      if (!formData.startDate) tempErrors.startDate = "Start date is required";
-      if (!formData.endDate) tempErrors.endDate = "End date is required";
-    }
+    // editing is always one class: its date and time
+    if (!formData.sessionDate)
+      tempErrors.sessionDate = "Session date is required";
+    if (!formData.timeFrom) tempErrors.timeFrom = "From time is required";
+    if (!formData.timeTo) tempErrors.timeTo = "To time is required";
 
     setErrors(tempErrors);
     return Object.keys(tempErrors).length === 0;
@@ -404,7 +400,8 @@ const EditSessions = () => {
 
     const payload = {
       name: formData.name,
-      scheduleType: formData.scheduleType,
+      // no scheduleType: every row is one class (a weekly series is saved as one row per class),
+      // so editing changes this class's date and time only and keeps it in its series
       teacherId: formData.teacherId,
       sessionRelationalType: formData.sessionRelationalType,
       ...(formData.sessionRelationalType === "Exam"
@@ -442,19 +439,9 @@ const EditSessions = () => {
       material_link: formData.material_link || null,
       teacher_material_link: formData.teacher_material_link || null,
 
-      ...(formData.scheduleType === "once"
-        ? {
-          sessionDate: formData.sessionDate,
-          timeFrom: formData.timeFrom,
-          timeTo: formData.timeTo,
-        }
-        : {
-          startDate: formData.startDate,
-          endDate: formData.endDate,
-          recurringDays: formData.recurringDays.filter(
-            (d) => d.dayOfWeek && d.timeFrom && d.timeTo,
-          ),
-        }),
+      sessionDate: formData.sessionDate,
+      timeFrom: formData.timeFrom,
+      timeTo: formData.timeTo,
     };
 
     try {

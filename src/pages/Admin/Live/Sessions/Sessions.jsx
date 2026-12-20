@@ -5,7 +5,6 @@ import { Ban, FileText, Pencil, Plus, RotateCcw, Search, Star, Trash2, UserCheck
 import api from "@/api/api";
 import useGet from "@/hooks/useGet";
 import useDelete from "@/hooks/useDelete";
-import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import Errorpage from "@/components/Errorpage";
 import { Pager } from "@/components/ReusableTable";
 import { Modal, PageHead, Pill, SkelRows, Stat, errText, fmtDay, fmtStamp, fmtTime, refreshWaiting } from "@/components/admin/kit";
@@ -216,13 +215,24 @@ const Sessions = () => {
   const activeFilters = Object.values(f).filter(Boolean).length + (ql ? 1 : 0);
 
   // ── actions ──
-  const confirmDelete = async () => {
+  // a weekly series is one row per class; the server finds it by the same dates range + teacher
+  const teacherOf = (x) => String(x.raw?.teacherId ?? x.raw?.teacher?.id ?? "");
+  const seriesOf = (r) =>
+    r?.raw?.scheduleType === "repeat" && r.raw.startDate && r.raw.endDate
+      ? rows.filter((x) => x.raw?.scheduleType === "repeat" && x.raw.startDate === r.raw.startDate && x.raw.endDate === r.raw.endDate && teacherOf(x) === teacherOf(r))
+      : r ? [r] : [];
+  const deleteSeries = useMemo(() => seriesOf(deleteRow), [deleteRow, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const confirmDelete = async (scope) => {
+    setBusy(deleteRow.id);
     try {
-      await deleteData(`/api/admin/session/${deleteRow.id}`);
+      await deleteData(`/api/admin/session/${deleteRow.id}${scope === "one" ? "?scope=one" : ""}`);
       setDeleteRow(null);
       refetch();
     } catch {
       // useDelete already showed the error toast
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -446,13 +456,46 @@ const Sessions = () => {
         </Modal>
       )}
 
-      <ConfirmDeleteModal
-        open={!!deleteRow}
-        onClose={() => setDeleteRow(null)}
-        onConfirm={confirmDelete}
-        title="Delete Session"
-        description={`Are you sure you want to delete "${deleteRow?.name}"?`}
-      />
+      {deleteRow && (
+        <Modal
+          title="Delete session"
+          onClose={() => busy !== deleteRow.id && setDeleteRow(null)}
+          actions={
+            <>
+              <button type="button" onClick={() => setDeleteRow(null)} disabled={busy === deleteRow.id} className="a-btn">Keep session</button>
+              {deleteSeries.length > 1 && (
+                <button type="button" onClick={() => confirmDelete("one")} disabled={busy === deleteRow.id} className="a-btn danger">
+                  {busy === deleteRow.id ? "Deleting…" : "Delete this class only"}
+                </button>
+              )}
+              <button type="button" onClick={() => confirmDelete(deleteSeries.length > 1 ? "series" : "one")} disabled={busy === deleteRow.id} className="a-btn danger">
+                {busy === deleteRow.id ? "Deleting…" : deleteSeries.length > 1 ? `Delete all ${deleteSeries.length} classes` : "Delete session"}
+              </button>
+            </>
+          }
+        >
+          <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 mb-4">
+            <p className="font-bold text-gray-800">{deleteRow.name}</p>
+            <p className="text-xs text-gray-500">
+              {fmtDay(deleteRow.start)}
+              {deleteRow.timeFrom && ` · ${fmtTime(deleteRow.timeFrom)} – ${fmtTime(deleteRow.timeTo)}`}
+              {deleteRow.teacher && ` · ${deleteRow.teacher}`}
+            </p>
+            {deleteSeries.length > 1 && (
+              <p className="text-xs font-semibold text-gray-600 mt-1">Part of a weekly series of {deleteSeries.length} classes.</p>
+            )}
+          </div>
+          <p className="text-sm text-gray-700">
+            It is removed from this list, from the teacher's dashboard and from every student's schedule, together with its
+            attendance, ratings, cancel requests and files. <b>This can't be undone.</b>
+          </p>
+          <p className="text-xs text-gray-500 mt-2">
+            {isUpcoming(deleteRow)
+              ? "Students who were already charged for it and didn't attend get the live session back."
+              : "It already took place: live sessions used for it are not given back."}
+          </p>
+        </Modal>
+      )}
 
       <ManualAttendanceModal
         open={openManualAttendance}
