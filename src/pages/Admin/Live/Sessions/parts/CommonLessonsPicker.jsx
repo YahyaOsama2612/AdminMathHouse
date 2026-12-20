@@ -1,6 +1,6 @@
-// Add session → lessons the chosen students have IN COMMON (POST /api/admin/session/common-lessons).
-// Shown when the session is for a group or 2+ students: no course / chapter picking — the admin ticks
-// lessons straight from what every student owns. One course per session (the backend needs one).
+// Add session → lessons the chosen student(s) own (bought lesson / chapter / semester / course, or a package of the course) and haven't attended (POST /api/admin/session/common-lessons).
+// Shown as soon as one student (or a group) is picked: no course / chapter picking — the admin ticks lessons
+// straight from what every student owns. One course per session (the backend needs one).
 import { useState } from "react";
 import { Check, ChevronDown, Users } from "lucide-react";
 
@@ -9,6 +9,10 @@ export default function CommonLessonsPicker({ data, loading, error, value = [], 
   const courses = data?.courses || [];
   const total = Number(data?.students) || 0;
   const hidden = Number(data?.hiddenAttended) || 0;
+  const one = total === 1;
+  const name = data?.names?.[0];
+  const who = one ? (name || "this student") : `these ${total} students`; // in the middle of a sentence
+  const Who = one ? (name || "This student") : `These ${total} students`; // at its start
   const pickedCourse = courses.find((c) => c.chapters.some((ch) => ch.lessons.some((l) => value.includes(l.id))));
   const [courseId, setCourseId] = useState(null);
   const [closed, setClosed] = useState({});
@@ -39,11 +43,15 @@ export default function CommonLessonsPicker({ data, loading, error, value = [], 
   if (!courses.length) return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
       <p className="font-bold">
-        {hidden
-          ? `No new lessons left: all ${hidden} lesson${hidden === 1 ? "" : "s"} these ${total} students share ${hidden === 1 ? "was" : "were"} already attended by at least one of them.`
-          : `These ${total} students have no lesson in common.`}
+        {one
+          ? (hidden
+            ? `No new lessons left: ${who} already attended all ${hidden} lesson${hidden === 1 ? "" : "s"} they have.`
+            : `${Who} has no lessons yet — no lesson, chapter, course or package bought.`)
+          : hidden
+            ? `No new lessons left: all ${hidden} lesson${hidden === 1 ? "" : "s"} these ${total} students share ${hidden === 1 ? "was" : "were"} already attended by at least one of them.`
+            : `These ${total} students have no lesson in common.`}
       </p>
-      {data?.ownsNothing?.length > 0 && <p className="text-xs mt-1">Nothing bought yet: {data.ownsNothing.join(", ")}.</p>}
+      {!one && data?.ownsNothing?.length > 0 && <p className="text-xs mt-1">Nothing bought yet: {data.ownsNothing.join(", ")}.</p>}
       <button type="button" onClick={onManual} className="mt-2 text-xs font-bold text-one hover:underline">Pick from the full course list instead</button>
     </div>
   );
@@ -52,13 +60,15 @@ export default function CommonLessonsPicker({ data, loading, error, value = [], 
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <p className="text-sm text-gray-600 flex items-center gap-1.5 flex-wrap">
-          <Users size={15} className="text-one" /> Shared lessons none of the <b>{total}</b> students attended yet
+          <Users size={15} className="text-one" /> {one ? (name ? <>Lessons <b>{name}</b> hasn't attended yet</> : <>Lessons this student hasn't attended yet</>) : <>Shared lessons none of the <b>{total}</b> students attended yet</>}
           {value.length > 0 && <span className="ml-1 text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-one">{value.length} picked</span>}
         </p>
         <button type="button" onClick={onManual} className="text-xs font-bold text-gray-400 hover:text-one">Full course list</button>
       </div>
       {hidden > 0 && (
-        <p className="text-[11px] text-gray-400 -mt-1 mb-3">{hidden} shared lesson{hidden === 1 ? " is" : "s are"} hidden because at least one student already attended {hidden === 1 ? "it" : "them"}.</p>
+        <p className="text-[11px] text-gray-400 -mt-1 mb-3">{one
+          ? `${hidden} lesson${hidden === 1 ? " is" : "s are"} hidden because ${who} already attended ${hidden === 1 ? "it" : "them"}.`
+          : `${hidden} shared lesson${hidden === 1 ? " is" : "s are"} hidden because at least one student already attended ${hidden === 1 ? "it" : "them"}.`}</p>
       )}
 
       {courses.length > 1 && (

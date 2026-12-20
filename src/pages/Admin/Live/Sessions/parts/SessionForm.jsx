@@ -385,7 +385,7 @@ export default function SessionForm({
         <Section
           n={4}
           title={isExamSession ? "Exam course" : "Lessons"}
-          sub={isExamSession ? "Exam sessions use the selected exam and need no lessons" : commonLessons?.on ? "Picked from what all the students have" : "The lessons this session covers"}
+          sub={isExamSession ? "Exam sessions use the selected exam and need no lessons" : commonLessons?.on ? (Number(commonLessons?.data?.students) === 1 ? "Lessons this student has and hasn't attended yet" : "Picked from what all the students have and none attended yet") : "The lessons this session covers"}
         >
           {isExamSession ? (
             <ExamSessionCourseFields categoryId={formData.examCategoryId} subCategoryId={formData.examSubCategoryId} courseId={formData.examCourseId} onChange={onExamCourse} />
@@ -401,7 +401,7 @@ export default function SessionForm({
                 <span className="a-lbl-f">Lesson hierarchy <Req /></span>
                 {commonLessons?.available && (
                   <button type="button" onClick={() => commonLessons.setOn(true)} className="text-xs font-bold text-one hover:underline mb-1.5">
-                    Show the lessons these students share
+                    {Number(commonLessons?.data?.students) === 1 ? "Show only the lessons this student hasn't attended" : "Show the lessons these students share"}
                   </button>
                 )}
               </div>

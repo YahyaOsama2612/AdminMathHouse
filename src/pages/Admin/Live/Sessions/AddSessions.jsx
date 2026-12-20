@@ -112,7 +112,7 @@ const AddSessions = () => {
 
   const isExamSession = formData.sessionRelationalType === "Exam";
 
-  // ── Lessons the students have in common (group or 2+ students) — no course / chapter to pick ──
+  // ── Lessons the student(s) own and haven't attended yet (one student, a group or several) — no course / chapter to pick ──
   // the students the lessons are matched for: the group members you ticked (none ticked = the whole
   // group) plus the students picked by name
   const audienceIds = useMemo(() => {
@@ -126,7 +126,7 @@ const AddSessions = () => {
     return [...ids].filter(Boolean);
   }, [formData.assignToGroup, formData.groupId, formData.assignToStudents, formData.userIds, groupMembers]);
   const audienceKey = [...audienceIds].sort().join("|");
-  const sharedAvailable = !isExamSession && audienceIds.length >= 2;
+  const sharedAvailable = !isExamSession && audienceIds.length >= 1;
   const [commonOn, setCommonOn] = useState(true);
   const [common, setCommon] = useState({ data: null, loading: false, error: "" });
   useEffect(() => {
