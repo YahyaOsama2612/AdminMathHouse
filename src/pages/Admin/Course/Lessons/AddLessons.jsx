@@ -106,6 +106,7 @@ const AddLessons = () => {
       {
         name: "pricePlans",
         label: "Price Plans",
+        helperText: "Optional — leave empty and set the prices later in Store → Courses",
         type: "custom",
         fullWidth: true,
         render: ({ value, onChange }) => (
@@ -147,15 +148,12 @@ const AddLessons = () => {
       imageBase64 = await fileToBase64(formData.image);
     }
 
-    // ❌ منع الإرسال لو مفيش plans
-    if (!formData.pricePlans || formData.pricePlans.length === 0) {
-      toast.error("You must add at least one price plan");
-      return;
-    }
+    // price plans are optional (prices can be set later in Store → Courses); an empty plan row is ignored
+    const plans = (formData.pricePlans || []).filter((p) => p && (p.label || p.days || p.priceEgp || p.priceUsd || p.hasDiscount));
 
-    // ❌ validation لكل plan
-    for (let i = 0; i < formData.pricePlans.length; i++) {
-      const plan = formData.pricePlans[i];
+    // every plan that was started must be complete
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
 
       if (!plan.label || !plan.days || !plan.priceEgp || !plan.priceUsd) {
         toast.error(`Plan ${i + 1}: all fields are required`);
@@ -185,7 +183,7 @@ const AddLessons = () => {
       session_answers_pdf: pdfUploadPayload(formData.session_answers_pdf),
       chapterId: chapterId,
 
-      pricePlans: formData.pricePlans.map((p) => ({
+      pricePlans: plans.map((p) => ({
         ...p,
         days: Number(p.days),
         priceEgp: Number(p.priceEgp),

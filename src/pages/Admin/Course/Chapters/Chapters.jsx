@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, ChevronRight, ClipboardCheck, DollarSign, FileText, GripVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ClipboardCheck, Copy, DollarSign, FileText, GripVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import CopyChapterModal from "./CopyChapterModal";
 import useGet from "@/hooks/useGet";
 import useDelete from "@/hooks/useDelete";
 import usePatch from "@/hooks/usePatch";
@@ -55,6 +56,7 @@ const Chapters = () => {
   const { data: courseRes } = useGet(effectiveCourseId ? `/api/admin/courses/${effectiveCourseId}` : null);
 
   const [pricePopup, setPricePopup] = useState({ open: false, row: null });
+  const [copyRow, setCopyRow] = useState(null);
 
   const fetchedCourse =
     courseRes?.data?.course ||
@@ -296,6 +298,7 @@ const Chapters = () => {
                     </>
                   )}
                   <IconBtn title={`Price plans of ${row.name}`} onClick={() => setPricePopup({ open: true, row })}><DollarSign size={15} /></IconBtn>
+                  <IconBtn title={`Copy ${row.name} to a course`} onClick={() => setCopyRow(row)}><Copy size={15} /></IconBtn>
                   <IconBtn title={`Edit ${row.name}`} onClick={() => handleEdit(row)}><Pencil size={15} /></IconBtn>
                   <IconBtn title={`Delete ${row.name}`} danger onClick={() => handleDelete(row)}><Trash2 size={15} /></IconBtn>
                   <span className="hidden sm:flex items-center gap-0.5 pl-1 text-xs font-bold text-one opacity-70 group-hover:opacity-100">
@@ -316,6 +319,16 @@ const Chapters = () => {
         description={`Are you sure you want to delete "${selectedRow?.name}" ?`}
       />
       <PlansModal open={pricePopup.open} row={pricePopup.row} onClose={() => setPricePopup({ open: false, row: null })} />
+      {copyRow && (
+        <CopyChapterModal
+          row={copyRow}
+          currentCourseId={effectiveCourseId}
+          currentSemesterId={finalSemesterId}
+          currentSemesterName={semester?.name || copyRow?.semester?.name}
+          onClose={() => setCopyRow(null)}
+          onCopied={() => refetch()}
+        />
+      )}
     </div>
   );
 };

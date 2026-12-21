@@ -152,6 +152,7 @@ const AddChapters = () => {
       {
         name: "pricePlans",
         label: "Price Plans",
+        helperText: "Optional — leave empty and set the prices later in Store → Courses",
         type: "custom",
         fullWidth: true,
         section: "General Information",
@@ -210,13 +211,12 @@ const AddChapters = () => {
     }
 
     // ❗ validation
-    if (!formData.pricePlans || formData.pricePlans.length === 0) {
-      toast.error("Price plans are required");
-      return;
-    }
+    // price plans are optional (prices can be set later in Store → Courses); an empty plan row is ignored
+    const plans = (formData.pricePlans || []).filter((p) => p && (p.label || p.days || p.priceEgp || p.priceUsd || p.hasDiscount));
 
-    for (let i = 0; i < formData.pricePlans.length; i++) {
-      const plan = formData.pricePlans[i];
+    // every plan that was started must be complete
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
 
       if (!plan.label || !plan.days || !plan.priceEgp || !plan.priceUsd) {
         toast.error(`Plan ${i + 1}: all fields are required`);
@@ -243,7 +243,7 @@ const AddChapters = () => {
       name: formData.name,
       teacherId: formData.teacherId,
       courseId: finalCourseId,
-      pricePlans: formData.pricePlans.map((p) => ({
+      pricePlans: plans.map((p) => ({
         label: p.label,
         days: Number(p.days),
         priceEgp: Number(p.priceEgp),

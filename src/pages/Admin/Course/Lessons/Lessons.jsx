@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, DollarSign, GripVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, DollarSign, GripVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import CopyLessonModal from "./CopyLessonModal";
 import useGet from "@/hooks/useGet";
 import useDelete from "@/hooks/useDelete";
 import usePatch from "@/hooks/usePatch";
@@ -45,6 +46,7 @@ const Lessons = () => {
   const navigate = useNavigate();
   const { chapterId } = useParams();
   const [pricePopup, setPricePopup] = useState({ open: false, row: null });
+  const [copyRow, setCopyRow] = useState(null);
   const { patchData, loading: loadingPatch } = usePatch("/api/admin/lessons/swap-order");
 
   const { data, loading, refetch, error } = useGet(`/api/admin/lessons/chapter/${chapterId}`);
@@ -309,6 +311,7 @@ const Lessons = () => {
                   </>
                 )}
                 <IconBtn title={`Price plans of ${row.name}`} onClick={() => setPricePopup({ open: true, row })}><DollarSign size={15} /></IconBtn>
+                <IconBtn title={`Copy ${row.name} to a chapter`} onClick={() => setCopyRow(row)}><Copy size={15} /></IconBtn>
                 <IconBtn title={`Edit ${row.name}`} onClick={() => handleEdit(row)}><Pencil size={15} /></IconBtn>
                 <IconBtn title={`Delete ${row.name}`} danger onClick={() => handleDelete(row)}><Trash2 size={15} /></IconBtn>
               </span>
@@ -326,6 +329,16 @@ const Lessons = () => {
       />
 
       <PlansModal open={pricePopup.open} row={pricePopup.row} onClose={() => setPricePopup({ open: false, row: null })} />
+      {copyRow && (
+        <CopyLessonModal
+          row={copyRow}
+          currentCourseId={course?.id}
+          currentSemesterId={semester?.id}
+          currentChapterId={chapterId}
+          onClose={() => setCopyRow(null)}
+          onCopied={() => refetch()}
+        />
+      )}
 
       {ideasRow && (
         <LessonIdeasModal
