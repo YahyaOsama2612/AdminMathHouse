@@ -13,9 +13,9 @@ export default function AuthScreen({ area, email, setEmail, password, setPasswor
       <div className="w-full max-w-sm">
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-8">
           <div className="flex items-center gap-3 mb-6">
-            <img alt="MathPortal" className="w-11 h-11 rounded-xl shadow-sm shrink-0" src="/favicon.svg" />
+            <img alt="MathsHouse" className="w-11 h-11 rounded-xl shadow-sm shrink-0" src="/favicon.svg" />
             <div className="leading-tight min-w-0">
-              <div className="font-bold text-xl text-gray-900 tracking-tight">Math<span className="text-one">Portal</span></div>
+              <div className="font-bold text-xl text-gray-900 tracking-tight">Maths<span className="text-one">House</span></div>
               <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{area}</div>
             </div>
           </div>
@@ -72,7 +72,7 @@ export default function AuthScreen({ area, email, setEmail, password, setPasswor
             </button>
           </form>
         </div>
-        <p className="text-center text-[11px] text-gray-400 mt-4">MathPortal · {area}</p>
+        <p className="text-center text-[11px] text-gray-400 mt-4">MathsHouse · {area}</p>
       </div>
       <Toaster />
     </div>

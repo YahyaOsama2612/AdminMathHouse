@@ -244,8 +244,8 @@ const AppLayout = () => {
   useEffect(() => { setOpenGroup(activeGroup); setMobileOpen(false); window.scrollTo?.(0, 0); }, [activeGroup, path]);
 
   const current = menu.flatMap((g) => (g.children ? g.children : [g])).find((i) => isActive(path, i));
-  const title = path.toLowerCase().startsWith("/admin/home") || path === "/admin" || path === "/admin/" ? "Home" : current?.label || "MathPortal";
-  useEffect(() => { document.title = `${title} · MathPortal Admin`; }, [title]);
+  const title = path.toLowerCase().startsWith("/admin/home") || path === "/admin" || path === "/admin/" ? "Home" : current?.label || "MathsHouse";
+  useEffect(() => { document.title = `${title} · MathsHouse Admin`; }, [title]);
 
   const toggleSidebar = () => {
     if (isMobile()) { setMobileOpen((o) => !o); return; }
@@ -288,9 +288,9 @@ const AppLayout = () => {
         className={`a-side bg-white border-r border-gray-200 flex flex-col h-screen transition-all duration-300 ease-in-out z-50 max-lg:z-[60] max-lg:shadow-2xl fixed inset-y-0 left-0 lg:relative ${showRail ? "rail w-64 lg:w-[4.75rem]" : "w-64"} ${mobileOpen ? "" : "max-lg:-ml-64"}`}
       >
         <div className="a-side-head flex items-center gap-3 px-5 h-16 border-b border-gray-100 shrink-0 cursor-pointer hover:bg-gray-50/60 transition-colors" onClick={() => navigate("/admin/Home")} title="Home">
-          <img alt="MathPortal" className="w-9 h-9 rounded-lg shadow-sm shrink-0" src="/favicon.svg" />
+          <img alt="MathsHouse" className="w-9 h-9 rounded-lg shadow-sm shrink-0" src="/favicon.svg" />
           <div className="a-brand-txt leading-tight min-w-0">
-            <div className="font-bold text-lg text-gray-900 tracking-tight whitespace-nowrap">Math<span className="text-one">Portal</span></div>
+            <div className="font-bold text-lg text-gray-900 tracking-tight whitespace-nowrap">Maths<span className="text-one">House</span></div>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap">Admin panel</div>
           </div>
         </div>
@@ -363,7 +363,7 @@ const AppLayout = () => {
             <button onClick={toggleSidebar} className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 shrink-0" title={rail ? "Show sidebar" : "Hide sidebar"} aria-label="Toggle sidebar">
               <Menu size={20} />
             </button>
-            <img alt="MathPortal" className="w-8 h-8 rounded-lg shadow-sm shrink-0 lg:hidden" src="/favicon.svg" />
+            <img alt="MathsHouse" className="w-8 h-8 rounded-lg shadow-sm shrink-0 lg:hidden" src="/favicon.svg" />
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-gray-900 leading-tight truncate">{title}</h2>
               <p className="text-xs text-gray-400 hidden sm:block">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>

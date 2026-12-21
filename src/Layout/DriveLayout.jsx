@@ -608,10 +608,10 @@ const DriveLayout = () => {
       {/* Top bar */}
       <header className="bg-white border-b border-gray-200 h-16 sticky top-0 z-40">
         <div className="max-w-[1600px] mx-auto h-full px-4 md:px-6 flex items-center gap-3">
-          <img alt="MathPortal" className="w-9 h-9 rounded-lg shadow-sm shrink-0" src="/favicon.svg" />
+          <img alt="MathsHouse" className="w-9 h-9 rounded-lg shadow-sm shrink-0" src="/favicon.svg" />
           <div className="leading-tight min-w-0">
             <div className="font-bold text-lg text-gray-900 tracking-tight whitespace-nowrap">
-              Math<span className="text-one">Portal</span>
+              Maths<span className="text-one">House</span>
             </div>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap">
               Drive
