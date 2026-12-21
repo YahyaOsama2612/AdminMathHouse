@@ -20,6 +20,16 @@ const money = (v) => {
   return `${Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v ?? "—"} EGP`;
 };
 
+/** Abroad orders: what the student transferred in their currency (check the receipt against this), then the EGP value. */
+const abroad = (row) => row?.currency && row.currency !== "EGP" && row.currencyAmount != null;
+const Paid = ({ row }) =>
+  abroad(row) ? (
+    <span className="inline-flex flex-col leading-tight">
+      <span>{Number(row.currencyAmount).toLocaleString("en-US", { maximumFractionDigits: 2 })} {row.currency}</span>
+      <span className="text-[11px] font-semibold text-gray-400">≈ {money(row.amount)} · abroad</span>
+    </span>
+  ) : money(row?.amount);
+
 const stamp = (v) => {
   if (!v) return "—";
   const d = new Date(v);
@@ -203,7 +213,7 @@ export default function PaymentRequests({
                           {row.student?.phone && <p className="text-[11px] text-gray-500">{row.student.phone}</p>}
                         </td>
                         <td className="a-td text-gray-600">{renderItem(row)}</td>
-                        <td className="a-td font-extrabold text-gray-800 whitespace-nowrap">{money(row.amount)}</td>
+                        <td className="a-td font-extrabold text-gray-800 whitespace-nowrap"><Paid row={row} /></td>
                         <td className="a-td">
                           {row.receiptImg ? (
                             <button onClick={() => setPreview(row)} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md bg-red-50 text-one hover:bg-red-100 whitespace-nowrap">
@@ -288,7 +298,7 @@ export default function PaymentRequests({
         >
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm mb-3">
             <b className="text-gray-800">{studentName(preview)}</b>
-            <span className="font-extrabold text-gray-800">{money(preview.amount)}</span>
+            <span className="font-extrabold text-gray-800"><Paid row={preview} /></span>
             <span className="text-gray-400">{stamp(preview.createdAt)}</span>
           </div>
           <ReceiptView url={preview.receiptImg} />
@@ -320,7 +330,7 @@ export default function PaymentRequests({
             <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 space-y-1">
               <p className="font-bold text-gray-800">{studentName(modal.row)}</p>
               <div className="text-gray-600">{renderItem(modal.row)}</div>
-              <p className="font-extrabold text-gray-800">{money(modal.row.amount)}</p>
+              <p className="font-extrabold text-gray-800"><Paid row={modal.row} /></p>
             </div>
           )}
         </Modal>

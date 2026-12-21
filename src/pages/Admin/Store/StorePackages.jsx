@@ -1,5 +1,5 @@
 // Store → Packages (MathPortal "store-packages"): live-session bundles, exam add-ons and mistakes reviews,
-// per course, priced in EGP. Uses the existing /api/admin/package API (same body as the classic Add / Edit forms).
+// per course, priced in EGP (Egypt) and USD (abroad). Uses the existing /api/admin/package API (same body as the classic Add / Edit forms).
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -8,6 +8,7 @@ import api from "@/api/api";
 import { Card, Modal, PageHead, SkelRows, Empty, errText } from "@/components/admin/kit";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import { CourseChip, ErrorCard, Switch, egp, fmtNum, useLoad } from "./parts";
+const usd = (n) => `$${(Number(n) || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`; // global price (students abroad)
 
 const KINDS = [
   { key: "live", label: "Live sessions", unit: "Sessions", one: "session" },
@@ -57,7 +58,7 @@ export default function StorePackages() {
 
   return (
     <div>
-      <PageHead title="Store · Packages" sub="Live sessions, exam add-ons and mistakes reviews — priced per course in EGP.">
+      <PageHead title="Store · Packages" sub="Live sessions, exam add-ons and mistakes reviews — per course: EGP for Egypt, USD for students abroad.">
         <Link to="/admin/packages/packages" className="text-xs font-bold text-one hover:underline">Open the classic packages list →</Link>
       </PageHead>
 
@@ -90,8 +91,8 @@ export default function StorePackages() {
           </div>
 
           {course && (
-            <Card title={`${course.name} — ${K.label}`} sub="Prices in EGP — what the student pays." bodyClass="p-0"
-              right={<button className="a-btn primary !py-2 !text-xs" onClick={() => setForm({ type: kind, name: "", number: "", price: "", duration: "", hasAnswers: false, answersPrice: "" })}><Plus size={14} /> Add package</button>}>
+            <Card title={`${course.name} — ${K.label}`} sub="Egypt pays the EGP price · abroad pays the USD price (in their currency) · 0 USD = not sold abroad." bodyClass="p-0"
+              right={<button className="a-btn primary !py-2 !text-xs" onClick={() => setForm({ type: kind, name: "", number: "", price: "", priceUsd: "", duration: "", hasAnswers: false, answersPrice: "", answersPriceUsd: "" })}><Plus size={14} /> Add package</button>}>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[640px]">
                   <thead>
@@ -113,15 +114,16 @@ export default function StorePackages() {
                           <td className="a-td tabular-nums">{fmtNum(n, 0)}</td>
                           <td className="a-td whitespace-nowrap">
                             <p className="font-extrabold text-gray-900">{egp(price)}</p>
+                            <p className="text-xs font-semibold text-gray-500">{Number(p.priceUsd) > 0 ? `${usd(p.priceUsd)} abroad` : "No abroad price"}</p>
                             {n > 0 && <p className="text-[11px] text-gray-400">{egp(price / n)} each</p>}
                           </td>
                           <td className="a-td whitespace-nowrap">{fmtNum(p.duration, 0)} days</td>
                           {kind === "exam" && (
-                            <td className="a-td whitespace-nowrap">{p.hasAnswers ? <span className="font-semibold text-gray-700">+ {egp(p.answersPrice)}</span> : <span className="text-gray-400">No answers</span>}</td>
+                            <td className="a-td whitespace-nowrap">{p.hasAnswers ? <span className="font-semibold text-gray-700">+ {egp(p.answersPrice)}{Number(p.answersPriceUsd) > 0 && <span className="text-gray-400"> · {usd(p.answersPriceUsd)}</span>}</span> : <span className="text-gray-400">No answers</span>}</td>
                           )}
                           <td className="a-td">
                             <div className="flex justify-end gap-1.5">
-                              <button className="a-act" aria-label="Edit package" onClick={() => setForm({ ...p, number: String(p.number ?? ""), price: String(Number(p.price) || 0), duration: String(p.duration ?? ""), hasAnswers: Boolean(p.hasAnswers), answersPrice: String(Number(p.answersPrice) || 0) })}><Pencil size={15} /></button>
+                              <button className="a-act" aria-label="Edit package" onClick={() => setForm({ ...p, number: String(p.number ?? ""), price: String(Number(p.price) || 0), duration: String(p.duration ?? ""), hasAnswers: Boolean(p.hasAnswers), answersPrice: String(Number(p.answersPrice) || 0), priceUsd: String(Number(p.priceUsd) || 0), answersPriceUsd: String(Number(p.answersPriceUsd) || 0) })}><Pencil size={15} /></button>
                               <button className="a-act del" aria-label="Delete package" onClick={() => setDel(p)}><Trash2 size={15} /></button>
                             </div>
                           </td>
@@ -185,6 +187,8 @@ function PackageModal({ pkg, course, packages, categories, onClose, onSaved }) {
         number: n, price, duration: Number(f.duration),
         hasAnswers: isExam ? Boolean(f.hasAnswers) : false,
         answersPrice: isExam && f.hasAnswers && f.answersPrice ? Number(f.answersPrice) : 0,
+        priceUsd: Number(f.priceUsd) || 0,                                   // 0 = not sold abroad
+        answersPriceUsd: isExam && f.hasAnswers && f.answersPriceUsd ? Number(f.answersPriceUsd) : 0,
       };
       if (isEdit) await api.put(`/api/admin/package/${pkg.id}`, body);
       else await api.post("/api/admin/package", body);
@@ -218,10 +222,15 @@ function PackageModal({ pkg, course, packages, categories, onClose, onSaved }) {
           <label className="a-lbl-f">Valid (days)</label>
           <input type="number" min="1" step="1" className="a-inp" value={f.duration} onChange={(e) => set("duration", e.target.value)} />
         </div>
-        <div className="col-span-2">
-          <label className="a-lbl-f">Price (EGP)</label>
+        <div>
+          <label className="a-lbl-f">Price in Egypt (EGP)</label>
           <input type="number" min="0" step="any" className="a-inp" value={f.price} onChange={(e) => set("price", e.target.value)} />
           {n > 0 && price > 0 && <p className="text-[11px] text-gray-400 mt-1">{egp(price / n)} per {K.one}</p>}
+        </div>
+        <div>
+          <label className="a-lbl-f">Price abroad (USD)</label>
+          <input type="number" min="0" step="any" className="a-inp" value={f.priceUsd ?? ""} placeholder="0 = not sold abroad" onChange={(e) => set("priceUsd", e.target.value)} />
+          <p className="text-[11px] text-gray-400 mt-1">Shown in the student's currency</p>
         </div>
         {isExam && (
           <div className="col-span-2 rounded-xl border border-gray-100 p-3">
@@ -234,8 +243,16 @@ function PackageModal({ pkg, course, packages, categories, onClose, onSaved }) {
             </div>
             {f.hasAnswers && (
               <div className="mt-3">
-                <label className="a-lbl-f">Answers price (EGP)</label>
-                <input type="number" min="0" step="any" className="a-inp" value={f.answersPrice} onChange={(e) => set("answersPrice", e.target.value)} />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="a-lbl-f">Answers price (EGP)</label>
+                    <input type="number" min="0" step="any" className="a-inp" value={f.answersPrice} onChange={(e) => set("answersPrice", e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="a-lbl-f">Answers price abroad (USD)</label>
+                    <input type="number" min="0" step="any" className="a-inp" value={f.answersPriceUsd ?? ""} placeholder="0" onChange={(e) => set("answersPriceUsd", e.target.value)} />
+                  </div>
+                </div>
               </div>
             )}
           </div>

@@ -5,6 +5,7 @@ import useGet from "@/hooks/useGet";
 import usePut from "@/hooks/usePut";
 import Loader from "@/components/Loader";
 import Errorpage from "@/components/Errorpage";
+import { bankFields, bankInitial, bankPayload } from "./bankFields";
 
 const EditPaymentMethod = () => {
   const navigate = useNavigate();
@@ -61,6 +62,12 @@ const EditPaymentMethod = () => {
       section: "General Information",
     },
     {
+      name: "availableAbroad",
+      label: "Show to students abroad (bank transfer — they pay the USD price)",
+      type: "switch",
+      section: "General Information",
+    },
+    {
       name: "currencies",
       label: "Currencies",
       type: "multipleSelect",
@@ -75,7 +82,8 @@ const EditPaymentMethod = () => {
       fullWidth: true,
       section: "Media",
     },
-  ], [currenciesOptions]);
+    ...bankFields(currencyData?.data?.data || []),
+  ], [currenciesOptions, currencyData]);
 
   // تحويل File إلى Base64
   const fileToBase64 = (file) =>
@@ -97,7 +105,9 @@ const EditPaymentMethod = () => {
       description: formData.description,
       type: formData.type,
       isActive: formData.isActive,
+      availableAbroad: !!formData.availableAbroad,
       currencies: formData.currencies, // array of currency IDs
+      ...bankPayload(formData),        // bank transfer: the account students send to
     };
 
     if (logoBase64) {
@@ -124,8 +134,10 @@ const EditPaymentMethod = () => {
         description: paymentMethod?.description || "",
         type: paymentMethod?.type || "",
         isActive: paymentMethod?.isActive ?? true,
+        availableAbroad: !!paymentMethod?.availableAbroad,
         logo: paymentMethod?.logo || null,
         currencies: paymentMethod?.currencies?.map(c => c.id) || [],
+        ...bankInitial(paymentMethod),
       }}
     />
   );

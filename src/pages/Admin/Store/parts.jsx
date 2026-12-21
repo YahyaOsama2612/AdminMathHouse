@@ -1,5 +1,5 @@
 // Shared pieces of the Store pages (Store → Courses / Packages, Settings → Store prices).
-// Prices are per item (course / chapter / lesson) and students pay the EGP total; USD is stored alongside.
+// Prices are per item (course / chapter / lesson) and students in Egypt pay the EGP total, students abroad the USD total (0 USD = not sold abroad).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import api from "@/api/api";
@@ -145,8 +145,8 @@ export function PlanEditor({ rows, onChange, showEnrolments = true, emptyText = 
             <tr>
               <th className="a-th !px-2.5">Plan name</th>
               <th className="a-th !px-2.5 w-24">Days</th>
-              <th className="a-th !px-2.5 w-32">Price EGP</th>
-              <th className="a-th !px-2.5 w-28">Price USD</th>
+              <th className="a-th !px-2.5 w-32">Egypt · EGP</th>
+              <th className="a-th !px-2.5 w-28">Abroad · USD</th>
               <th className="a-th !px-2.5 w-36">Discount</th>
               <th className="a-th !px-2.5">Student pays</th>
               {showEnrolments && <th className="a-th !px-2.5 text-center">Enrolments</th>}
@@ -177,7 +177,7 @@ export function PlanEditor({ rows, onChange, showEnrolments = true, emptyText = 
                   <td className="a-td !px-2.5 whitespace-nowrap">
                     <p className="font-extrabold text-gray-900">{egp(total)}</p>
                     {discounted && <p className="text-[11px] text-gray-400 line-through">{egp(r.priceEgp)}</p>}
-                    <p className="text-[11px] text-gray-400">{usd(rowTotal(r, "Usd"))} reference</p>
+                    <p className="text-[11px] text-gray-400">{rowTotal(r, "Usd") > 0 ? `${usd(rowTotal(r, "Usd"))} abroad` : "not sold abroad"}</p>
                   </td>
                   {showEnrolments && (
                     <td className="a-td !px-2.5 text-center tabular-nums">
@@ -200,7 +200,7 @@ export function PlanEditor({ rows, onChange, showEnrolments = true, emptyText = 
 }
 
 // ── "What the student sees" card ────────────────────────────
-export const PlanCard = ({ label, days, totalEgp, priceEgp, discounted, highlight }) => (
+export const PlanCard = ({ label, days, totalEgp, totalUsd, priceEgp, discounted, highlight }) => (
   <div className={`rounded-2xl border p-4 ${highlight ? "border-[#7d0a0a] ring-2 ring-[#7d0a0a]/15" : "border-gray-200"}`}>
     <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 truncate">{label || "—"}</p>
     <p className="text-2xl font-extrabold text-gray-900 mt-1">{egp(totalEgp)}</p>
@@ -208,5 +208,8 @@ export const PlanCard = ({ label, days, totalEgp, priceEgp, discounted, highligh
       {discounted && <span className="line-through text-gray-400 mr-1.5">{egp(priceEgp)}</span>}
       {fmtNum(days, 0)} days of access
     </p>
+    {totalUsd !== undefined && (
+      <p className="text-xs font-semibold text-gray-500 mt-1">{Number(totalUsd) > 0 ? `Abroad: ${usd(totalUsd)}` : "Not sold abroad"}</p>
+    )}
   </div>
 );

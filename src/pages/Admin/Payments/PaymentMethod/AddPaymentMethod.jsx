@@ -5,6 +5,7 @@ import usePost from "@/hooks/usePost";
 import useGet from "@/hooks/useGet";
 import Loader from "@/components/Loader";
 import Errorpage from "@/components/Errorpage";
+import { bankFields, bankInitial, bankPayload } from "./bankFields";
 
 const AddPaymentMethod = () => {
   const navigate = useNavigate();
@@ -56,6 +57,12 @@ const AddPaymentMethod = () => {
         section: "General Information",
       },
       {
+        name: "availableAbroad",
+        label: "Show to students abroad (bank transfer — they pay the USD price)",
+        type: "switch",
+        section: "General Information",
+      },
+      {
         name: "currencies",
         label: "Currencies",
         type: "multipleSelect",
@@ -71,8 +78,9 @@ const AddPaymentMethod = () => {
         required: true,
         section: "Media",
       },
+      ...bankFields(currencyData?.data?.data || []),
     ],
-    [currenciesOptionsMemo]
+    [currenciesOptionsMemo, currencyData]
   );
  const fileToBase64 = (file) =>
     new Promise((resolve, reject) => {
@@ -86,8 +94,10 @@ const AddPaymentMethod = () => {
     description: "",
     type: "",
     isActive: true,
+    availableAbroad: false,
     logo: null,
     currencies: [],
+    ...bankInitial(null),
   }), []);
 
   const onSave = async (formData) => {
@@ -100,8 +110,10 @@ const AddPaymentMethod = () => {
       description: formData.description,
       type: formData.type,
       isActive: formData.isActive,
+      availableAbroad: !!formData.availableAbroad,
       logo: imageBase64,
       currencies: formData.currencies, // array of currency IDs
+      ...bankPayload(formData),        // bank transfer: the account students send to
     };
 
     try {

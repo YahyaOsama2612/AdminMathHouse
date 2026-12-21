@@ -57,7 +57,7 @@ export default function StorePrices() {
 
   return (
     <div>
-      <PageHead title="Store prices" sub="Read-only preview of what an EGP price is worth in other currencies — checkout always charges EGP.">
+      <PageHead title="Store prices" sub="Read-only preview of what a price is worth in other currencies. Egypt pays the EGP price; abroad pays the USD price, shown in their currency.">
         <button className="a-btn !py-2 !text-xs" onClick={refresh} disabled={refreshing}><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Updating…" : "Refresh rates"}</button>
       </PageHead>
 
@@ -67,14 +67,14 @@ export default function StorePrices() {
             <div className="rounded-2xl p-4 text-white bg-one">
               <p className="text-[11px] font-extrabold uppercase tracking-widest text-white/70">Students pay in</p>
               <p className="text-3xl font-extrabold mt-1">EGP</p>
-              <p className="text-xs text-white/75 mt-1">Prices are set in EGP for each course, chapter and lesson (Store → Courses / Packages). USD is stored next to each price as a reference.</p>
+              <p className="text-xs text-white/75 mt-1">Prices are set in EGP for each course, chapter and lesson (Store → Courses / Packages). The USD price next to each one is what students abroad pay (shown in their own currency).</p>
             </div>
             <Stat label="Exchange rates" value={`${currencies.length} currencies`}
               sub={`Base ${base ? base.code : "not set"}${updated ? ` · updated ${fmtStamp(updated)}` : ""}`} />
             <Stat label="Last rates published" value={lastLive ? "Just refreshed" : "—"} sub={lastLive ? String(lastLive).replace(/ \+0000$/, " UTC") : "Press Refresh rates to fetch today’s rates"} />
           </div>
 
-          <div className="mb-4"><Note tone="gray">Preview only. Checkout charges the EGP price; nothing on this page changes what students pay. Edit prices in <Link to="/admin/store/courses" className="text-one font-bold hover:underline">Store → Courses</Link>.</Note></div>
+          <div className="mb-4"><Note tone="gray">Preview only. Students in Egypt pay the EGP price and students abroad the USD price; nothing on this page changes what students pay. Edit prices in <Link to="/admin/store/courses" className="text-one font-bold hover:underline">Store → Courses</Link>.</Note></div>
 
           <Card bodyClass="p-0" title="What each currency is worth"
             sub={plan ? `Example: ${course.name} · ${plan.label} = ${egp(plan.totalEgp)}` : "Pick a course plan to see an example."}

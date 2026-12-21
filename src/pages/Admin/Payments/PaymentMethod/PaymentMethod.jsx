@@ -76,6 +76,11 @@ const PaymentMethod = ({ headless = false }) => {
       render: (v) => <Pill tone={v === "Automatic" ? "blue" : "gray"}>{v || "—"}</Pill>,
     },
     {
+      header: "Abroad",
+      key: "availableAbroad",
+      render: (v) => (v ? <Pill tone="blue">Shown abroad</Pill> : <span className="text-gray-400">Egypt only</span>),
+    },
+    {
       header: "Currencies",
       key: "currencies",
       render: (v) =>
@@ -100,6 +105,7 @@ const PaymentMethod = ({ headless = false }) => {
         type: method.type,
         currencies: (method.currencies || []).map((c) => c.code).join(", "),
         isActive: method.isActive,
+        availableAbroad: !!method.availableAbroad,
         createdAt: method.createdAt,
         logo: method.logo,
         raw: method,

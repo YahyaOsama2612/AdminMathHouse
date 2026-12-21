@@ -130,9 +130,15 @@ const EditPackages = () => {
       },
       {
         name: "price",
-        label: "Price",
+        label: "Price in Egypt (EGP)",
         type: "numberdecimal",
         required: true,
+        section: "General Information",
+      },
+      {
+        name: "priceUsd",
+        label: "Price abroad (USD, 0 = not sold abroad)",
+        type: "numberdecimal",
         section: "General Information",
       },
       {
@@ -158,9 +164,15 @@ const EditPackages = () => {
               ? [
                   {
                     name: "answersPrice",
-                    label: "Answers Price",
+                    label: "Answers Price (EGP)",
                     type: "numberdecimal",
                     required: true,
+                    section: "General Information",
+                  },
+                  {
+                    name: "answersPriceUsd",
+                    label: "Answers Price abroad (USD)",
+                    type: "numberdecimal",
                     section: "General Information",
                   },
                 ]
@@ -185,6 +197,7 @@ const EditPackages = () => {
       ...formData,
       number: formData.number ? Number(formData.number) : 0,
       price: formData.price ? Number(formData.price) : 0,
+      priceUsd: formData.priceUsd ? Number(formData.priceUsd) : 0,
       duration: formData.duration ? Number(formData.duration) : 0,
       // If type isn't 'exam', force hasAnswers to false
       hasAnswers: isExam ? Boolean(formData.hasAnswers) : false,
@@ -193,6 +206,7 @@ const EditPackages = () => {
         isExam && formData.hasAnswers && formData.answersPrice
           ? Number(formData.answersPrice)
           : 0,
+      answersPriceUsd: isExam && formData.hasAnswers && formData.answersPriceUsd ? Number(formData.answersPriceUsd) : 0,
     };
     try {
       await putData(
@@ -224,9 +238,11 @@ const EditPackages = () => {
         courseId: pkg.courseId || "",
         number: pkg.number || 0,
         price: pkg.price || 0,
+        priceUsd: pkg.priceUsd || 0,
         duration: pkg.duration || 0,
         hasAnswers: pkg.hasAnswers || false,
         answersPrice: pkg.answersPrice || 0,
+        answersPriceUsd: pkg.answersPriceUsd || 0,
       }}
     />
   );

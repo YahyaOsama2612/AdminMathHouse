@@ -110,9 +110,15 @@ const AddPackages = () => {
       },
       {
         name: "price",
-        label: "Price",
+        label: "Price in Egypt (EGP)",
         type: "numberdecimal",
         required: true,
+        section: "General Information",
+      },
+      {
+        name: "priceUsd",
+        label: "Price abroad (USD, 0 = not sold abroad)",
+        type: "numberdecimal",
         section: "General Information",
       },
       {
@@ -138,9 +144,15 @@ const AddPackages = () => {
               ? [
                   {
                     name: "answersPrice",
-                    label: "Answers Price",
+                    label: "Answers Price (EGP)",
                     type: "numberdecimal",
                     required: true,
+                    section: "General Information",
+                  },
+                  {
+                    name: "answersPriceUsd",
+                    label: "Answers Price abroad (USD)",
+                    type: "numberdecimal",
                     section: "General Information",
                   },
                 ]
@@ -166,6 +178,7 @@ const AddPackages = () => {
       ...formData,
       number: formData.number ? Number(formData.number) : 0,
       price: formData.price ? Number(formData.price) : 0,
+      priceUsd: formData.priceUsd ? Number(formData.priceUsd) : 0,
       duration: formData.duration ? Number(formData.duration) : 0,
       // If type isn't 'exam', force hasAnswers to false
       hasAnswers: isExam ? Boolean(formData.hasAnswers) : false,
@@ -174,6 +187,7 @@ const AddPackages = () => {
         isExam && formData.hasAnswers && formData.answersPrice
           ? Number(formData.answersPrice)
           : 0,
+      answersPriceUsd: isExam && formData.hasAnswers && formData.answersPriceUsd ? Number(formData.answersPriceUsd) : 0,
     };
     await postData(payload, "/api/admin/package", "Package added successfully");
     navigate(-1);

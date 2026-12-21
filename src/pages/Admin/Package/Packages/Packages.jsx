@@ -95,7 +95,7 @@ const Packages = () => {
                       <td className="a-td">{p.categoryName || "—"}</td>
                       <td className="a-td">{p.courseName || "—"}</td>
                       <td className="a-td font-semibold text-gray-800">{p.number ?? "—"}</td>
-                      <td className="a-td font-semibold text-gray-800 whitespace-nowrap">{p.price ?? "—"}</td>
+                      <td className="a-td font-semibold text-gray-800 whitespace-nowrap">{p.price ?? "—"} EGP{Number(p.priceUsd) > 0 && <span className="block text-xs text-gray-500">${Number(p.priceUsd)} abroad</span>}</td>
                       <td className="a-td whitespace-nowrap">{p.duration ? `${p.duration} days` : "—"}</td>
                       <td className="a-td whitespace-nowrap">{p.hasAnswers ? <><Pill tone="green">Yes</Pill><span className="text-xs text-gray-500 ml-1.5">{p.answersPrice || 0}</span></> : <Pill>No</Pill>}</td>
                       <td className="a-td">

@@ -1,5 +1,5 @@
 // Store → Courses (MathPortal "store-courses"): every price of one course in one place — the full course,
-// each chapter and each lesson has its own plans (EGP is what students pay, USD is stored as a reference) —
+// each chapter and each lesson has its own plans (students in Egypt pay the EGP price, students abroad the USD price in their own currency) —
 // with bulk tools to give many items the same plans or raise / lower their prices.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -94,7 +94,7 @@ export default function StoreCourses() {
 
   return (
     <div>
-      <PageHead title="Store · Courses" sub="Students pay the EGP price · the full course, each chapter and each lesson has its own plans · changes are live in the Store immediately." />
+      <PageHead title="Store · Courses" sub="Egypt pays the EGP price, abroad pays the USD price (in their currency) · the full course, each chapter and each lesson has its own plans · changes are live in the Store immediately." />
 
       {list.loading && !list.data ? <SkelRows n={6} /> : list.error ? <ErrorCard text={list.error} onRetry={list.reload} /> : !courses.length ? (
         <Empty title="No courses yet" text="Add a course first, then price it here." />
@@ -148,11 +148,11 @@ export default function StoreCourses() {
               </Card>
 
               {/* student preview */}
-              <Card className="mb-4" title="What the student sees" sub={`Buying ${course.name} opens this choice. Checkout charges the EGP price.`}>
+              <Card className="mb-4" title="What the student sees" sub={`Buying ${course.name} opens this choice. In Egypt they pay the EGP price, abroad the USD price shown in their currency.`}>
                 {previewRows.length ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {previewRows.map((r, i) => (
-                      <PlanCard key={r.key} label={r.label} days={r.days} totalEgp={rowTotal(r)} priceEgp={r.priceEgp} discounted={r.hasDiscount && Number(r.discountEgp) > 0} highlight={i === 0} />
+                      <PlanCard key={r.key} label={r.label} days={r.days} totalEgp={rowTotal(r)} totalUsd={rowTotal(r, "Usd")} priceEgp={r.priceEgp} discounted={r.hasDiscount && Number(r.discountEgp) > 0} highlight={i === 0} />
                     ))}
                   </div>
                 ) : <p className="text-sm text-gray-400">No plans yet — the course can’t be bought.</p>}
@@ -414,7 +414,7 @@ function AdjustModal({ targets, onClose, onDone }) {
             })}
           </div>
         )}
-        <p className="text-[11px] text-gray-400">Discounts change by the same percentage. Students pay the new EGP price from now on.</p>
+        <p className="text-[11px] text-gray-400">Discounts change by the same percentage. Students pay the new prices from now on (EGP in Egypt, USD abroad).</p>
       </div>
     </Modal>
   );
