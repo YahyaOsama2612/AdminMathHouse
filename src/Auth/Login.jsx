@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Toaster } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/mathHouseLogo.jpeg";
+import MathBackdrop from "@/components/MathBackdrop";
 
 /* Admin sign-in — two sides: a red details panel (left) with the live Cairo time, what the admin runs from
    here and how access works, and the sign-in card (right).
@@ -75,11 +76,10 @@ const Login = () => {
   return (
     <div className="al" dir="ltr">
       <style>{CSS}</style>
+      <MathBackdrop />
 
       {/* Left — details */}
       <section className="al-brand">
-        <div className="al-scan" aria-hidden="true" />
-        <div className="al-orbit" aria-hidden="true" />
 
         <div className="al-fit al-brand-in">
           <div className="al-top al-rise">
@@ -202,10 +202,10 @@ const Login = () => {
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
-.al{font-family:Inter,system-ui,sans-serif;color:#1f2937;height:100vh;height:100dvh;overflow:hidden;display:flex;background:#faf7f5;text-align:left}
+.al{font-family:Inter,system-ui,sans-serif;color:#1f2937;height:100vh;height:100dvh;overflow:hidden;display:flex;position:relative;isolation:isolate;background:#5a0707;text-align:left}
 .al *{box-sizing:border-box}
 .al p{margin:0}
-.al-brand{flex:1 1 640px;min-width:0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:32px 48px;color:#fff;background-color:#7d0a0a;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:40px 40px}
+.al-brand{flex:1 1 640px;min-width:0;position:relative;z-index:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:32px 48px;color:#fff}
 .al-brand-in{position:relative;width:100%;max-width:620px;display:flex;flex-direction:column;gap:26px}
 .al-scan{position:absolute;left:0;right:0;top:0;height:40%;background:linear-gradient(180deg,transparent,rgba(255,255,255,.07),transparent);pointer-events:none;animation:al-scan 7s linear infinite}
 .al-orbit{position:absolute;width:560px;height:560px;right:-240px;bottom:-240px;border-radius:50%;border:1px dashed rgba(255,255,255,.18);pointer-events:none;animation:al-orbit 40s linear infinite}
@@ -221,7 +221,7 @@ const CSS = `
 .al-today{margin-top:6px!important;font-size:12px;color:rgba(255,255,255,.8)}
 .al-k{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffd9d9;margin-bottom:12px!important}
 .al-areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.al-area{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;transition:background .25s,transform .25s}
+.al-area{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;backdrop-filter:blur(6px);transition:background .25s,transform .25s}
 .al-area:hover{background:rgba(255,255,255,.16);transform:translateY(-2px)}
 .al-area.al-rise{animation-fill-mode:backwards}
 .al-aicon{width:36px;height:36px;border-radius:10px;background:#fff;color:#7d0a0a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -234,11 +234,11 @@ const CSS = `
 .al-pill{font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:99px;background:#fbeaea;color:#7d0a0a}
 .al-blink{width:8px;height:8px;border-radius:50%;background:#16a34a;flex-shrink:0;animation:al-blink 1.6s ease-in-out infinite}
 .al-security{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.5;color:rgba(255,255,255,.82)}
-.al-side{flex:1 1 460px;min-width:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden}
+.al-side{flex:1 1 460px;min-width:0;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden}
 .al-side-in{width:100%;max-width:420px}
 .al-mlogo{display:none;align-items:center;gap:10px;margin-bottom:16px}
 .al-mlogo-sub{font-weight:600;color:#6b7280;font-size:13px}
-.al-card{width:100%;background:#fff;border-radius:22px;padding:32px;box-shadow:0 30px 60px rgba(60,20,20,.10),0 2px 6px rgba(0,0,0,.04)}
+.al-card{width:100%;background:#fff;border-radius:24px;padding:32px;box-shadow:0 40px 90px rgba(20,0,0,.45),0 0 0 1px rgba(234,209,150,.25)}
 .al-k2{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#7d0a0a;margin-bottom:6px!important}
 .al-h1{margin:0 0 6px;font-size:30px;font-weight:800;letter-spacing:-.02em;color:#111827}
 .al-sub{margin:0 0 24px!important;font-size:14px;color:#4b5563;line-height:1.5}
@@ -262,6 +262,19 @@ const CSS = `
 @keyframes al-blink{0%,100%{opacity:1}50%{opacity:.3}}
 @keyframes al-scan{from{transform:translateY(-100%)}to{transform:translateY(250%)}}
 @keyframes al-orbit{to{transform:rotate(360deg)}}
+.al-field{height:56px;font-size:16px;padding:0 16px;border-radius:14px}
+.al-label{font-size:14px}
+.al-show{height:50px;font-size:13px}
+.al-btn{height:56px;font-size:16px;border-radius:14px}
+.al-sub{font-size:15px}
+.al-h1{font-size:32px}
+.al-side-in{max-width:460px}
+.al-card{padding:36px}
+/* bigger when there's room: the whole sign-in grows on large screens (it still never scrolls) */
+@media (min-height:880px) and (min-width:1280px){.al-fit{zoom:1.08}}
+@media (min-height:980px) and (min-width:1560px){.al-fit{zoom:1.18}}
+@media (min-height:1120px) and (min-width:1880px){.al-fit{zoom:1.3}}
+@media (min-height:1300px) and (min-width:2300px){.al-fit{zoom:1.5}}
 /* one window, never a scrollbar */
 @media (max-height:820px){.al-fit{zoom:.94}}
 @media (max-height:740px){.al-fit{zoom:.86}}
@@ -272,7 +285,6 @@ const CSS = `
   .al{flex-direction:column}
   .al-brand{flex:0 0 auto;padding:18px 20px 64px;align-items:flex-start}
   .al-brand-in{gap:14px;max-width:560px;margin:0 auto}
-  .al-orbit{width:320px;height:320px;right:-120px;bottom:-160px}
   .al-tile{width:40px;height:40px;border-radius:11px}
   .al-name{font-size:17px}
   .al-clock{font-size:22px}
@@ -283,9 +295,8 @@ const CSS = `
   .al-aicon{width:28px;height:28px;border-radius:8px}
   .al-aicon svg{width:15px;height:15px}
   .al-at{font-size:11.5px;line-height:1.25}
-  .al-side{flex:1 1 auto;align-items:flex-start;padding:0 16px 16px;margin-top:-46px;position:relative;z-index:1}
+  .al-side{flex:1 1 auto;align-items:flex-start;padding:0 16px 16px;margin-top:-46px}
   .al-side-in{max-width:460px}
-  .al-card{box-shadow:0 24px 50px rgba(60,20,20,.18)}
 }
 @media (max-width:520px){
   .al-card{padding:24px 20px}

@@ -4,6 +4,8 @@ import AddPage from "@/components/AddPage";
 import useGet from "@/hooks/useGet";
 import usePut from "@/hooks/usePut";
 import Loader from "@/components/Loader";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 const EditAdmin = () => {
   const navigate = useNavigate();
@@ -47,10 +49,13 @@ const EditAdmin = () => {
       {
         name: "phoneNumber",
         label: "Phone Number",
-        type: "number",
+        type: "custom",
         required: true,
-        placeholder: "01xxxxxxxxx",
         section: "Personal Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678" (same as students)
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => (v && v === ((adminRes?.data?.data || adminRes?.data)?.phoneNumber || "") ? undefined : phoneError(v, { required: true }) || undefined),
       },
       {
         name: "password",
@@ -71,7 +76,7 @@ const EditAdmin = () => {
         section: "Personal Information",
       },
     ],
-    [roleOptions]
+    [roleOptions, adminRes]
   );
 
   const onSave = async (formData) => {

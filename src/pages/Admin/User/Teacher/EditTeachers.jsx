@@ -6,6 +6,8 @@ import usePut from "@/hooks/usePut";
 import Loader from "@/components/Loader";
 import Errorpage from "@/components/Errorpage";
 import api from "@/api/api";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 const EditTeachers = () => {
   const navigate = useNavigate();
@@ -105,11 +107,13 @@ const EditTeachers = () => {
       {
         name: "phoneNumber",
         label: "Phone Number",
-        type: "text",
-        pattern: /^[0-9]{10,15}$/,
+        type: "custom",
         required: true,
-        placeholder: "Enter phone number",
         section: "General Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678" (same as students)
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => (v && v === (teacher?.phoneNumber || "") ? undefined : phoneError(v, { required: true }) || undefined),
       },
       {
         name: "password",
@@ -147,7 +151,7 @@ const EditTeachers = () => {
         helperText: "Optional: Assign teacher to a course",
       },
     ],
-    [categoryOptions, couersOptions]
+    [categoryOptions, couersOptions, teacher?.phoneNumber]
   );
 
   const fileToBase64 = (file) =>

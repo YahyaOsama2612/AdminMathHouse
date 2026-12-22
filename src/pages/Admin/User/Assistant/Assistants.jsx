@@ -8,6 +8,8 @@ import { Modal, Pill, SkelRows, errText } from "@/components/admin/kit";
 import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
 import { Avatar, LoadError, SearchInput, statusLabel, statusTone } from "../parts/people";
 import { PRIORITY } from "./risk";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 /* Users → Assistants. An assistant is an admin with the "Assistant" role: they log in to this admin site and see only
    the students linked to them (Add / Edit student → Assistant), their progress and the risk zone.
@@ -139,7 +141,7 @@ function AddAssistantModal({ onClose, onDone }) {
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const valid = f.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && f.phoneNumber.trim() && f.password.length >= 8;
+  const valid = f.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && !phoneError(f.phoneNumber, { required: true }) && f.password.length >= 8;
   const save = async () => {
     setSaving(true);
     try {
@@ -167,7 +169,8 @@ function AddAssistantModal({ onClose, onDone }) {
         <p className="text-xs text-gray-500">They log in to this admin site with this email and password, and see only the students you link to them.</p>
         <label className="block"><span className="a-lbl-f">Name</span><input value={f.name} onChange={set("name")} className="a-inp" autoComplete="off" placeholder="e.g. Sara Ahmed" /></label>
         <label className="block"><span className="a-lbl-f">Email</span><input type="email" value={f.email} onChange={set("email")} className="a-inp" autoComplete="off" placeholder="e.g. sara@mathshouse.net" /></label>
-        <label className="block"><span className="a-lbl-f">Phone</span><input value={f.phoneNumber} onChange={set("phoneNumber")} className="a-inp" autoComplete="off" placeholder="e.g. +201012345678" /></label>
+        <div><span className="a-lbl-f">Phone</span><PhoneField value={f.phoneNumber} onChange={(v) => setF((x) => ({ ...x, phoneNumber: v }))} error={f.phoneNumber && phoneError(f.phoneNumber)} />
+          {f.phoneNumber && phoneError(f.phoneNumber) && <p className="text-xs text-red-600 mt-1">{phoneError(f.phoneNumber)}</p>}</div>
         <label className="block">
           <span className="a-lbl-f">Password (8+ characters)</span>
           <div className="relative">
@@ -190,7 +193,7 @@ function EditAssistantModal({ assistant, onClose, onDone }) {
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const valid = f.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && f.phoneNumber.trim() && (!f.password || f.password.length >= 8);
+  const valid = f.name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && (f.phoneNumber === (assistant.phoneNumber || "") ? !!f.phoneNumber.trim() : !phoneError(f.phoneNumber, { required: true })) && (!f.password || f.password.length >= 8);
   const save = async () => {
     setSaving(true);
     try {
@@ -218,7 +221,8 @@ function EditAssistantModal({ assistant, onClose, onDone }) {
       <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (valid) save(); }} className="space-y-3">
         <label className="block"><span className="a-lbl-f">Name</span><input value={f.name} onChange={set("name")} className="a-inp" autoComplete="off" /></label>
         <label className="block"><span className="a-lbl-f">Email</span><input type="email" value={f.email} onChange={set("email")} className="a-inp" autoComplete="off" /></label>
-        <label className="block"><span className="a-lbl-f">Phone</span><input value={f.phoneNumber} onChange={set("phoneNumber")} className="a-inp" autoComplete="off" /></label>
+        <div><span className="a-lbl-f">Phone</span><PhoneField value={f.phoneNumber} onChange={(v) => setF((x) => ({ ...x, phoneNumber: v }))} error={f.phoneNumber !== (assistant.phoneNumber || "") && phoneError(f.phoneNumber)} />
+          {f.phoneNumber !== (assistant.phoneNumber || "") && phoneError(f.phoneNumber) && <p className="text-xs text-red-600 mt-1">{phoneError(f.phoneNumber)}</p>}</div>
         <label className="block">
           <span className="a-lbl-f">Status</span>
           <select value={f.status} onChange={set("status")} className="a-inp">

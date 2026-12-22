@@ -7,6 +7,8 @@ import usePut from "@/hooks/usePut";
 import Loader from "@/components/Loader";
 import Errorpage from "@/components/Errorpage";
 import StudentPicker from "@/pages/Admin/Live/Groups/parts/StudentPicker";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 const EditParent = () => {
   const navigate = useNavigate();
@@ -39,10 +41,13 @@ const EditParent = () => {
       {
         name: "phoneNumber",
         label: "Phone Number",
-        type: "number",
+        type: "custom",
         required: true,
-        placeholder: "010xxxxxxxx",
         section: "Contact Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678" (same as students)
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => (v && v === (parent?.phoneNumber || "") ? undefined : phoneError(v, { required: true }) || undefined),
       },
       {
         name: "password",
@@ -62,7 +67,7 @@ const EditParent = () => {
         ),
       },
     ],
-    [linked],
+    [linked, parent?.phoneNumber],
   );
 
   const onSave = async (formData) => {

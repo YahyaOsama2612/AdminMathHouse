@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import AddPage from "@/components/AddPage";
 import usePost from "@/hooks/usePost";
 import useGet from "@/hooks/useGet";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 const AddAdmin = () => {
   const navigate = useNavigate();
@@ -51,10 +53,13 @@ const AddAdmin = () => {
       {
         name: "phoneNumber",
         label: "Phone Number",
-        type: "number",
+        type: "custom",
         required: true,
-        placeholder: "01xxxxxxxxx",
         section: "Personal Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678" (same as students)
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => phoneError(v, { required: true }) || undefined,
       },
       {
         name: "password",

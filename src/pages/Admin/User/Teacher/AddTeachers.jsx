@@ -6,6 +6,8 @@ import useGet from "@/hooks/useGet";
 import Loader from "@/components/Loader";
 import Errorpage from "@/components/Errorpage";
 import api from "@/api/api";
+import PhoneField from "@/components/PhoneField";
+import { phoneError } from "@/lib/countries";
 
 const AddTeachers = () => {
   const navigate = useNavigate();
@@ -87,11 +89,13 @@ const AddTeachers = () => {
       {
         name: "phoneNumber",
         label: "Phone Number",
-        type: "text",
-        pattern: /^[0-9]{10,15}$/,
+        type: "custom",
         required: true,
-        placeholder: "Enter phone number",
         section: "General Information",
+        helperText: "Pick the country, then type the number",
+        // country code + number, saved as "+201012345678" (same as students)
+        render: ({ value, onChange, error }) => <PhoneField value={value} onChange={onChange} error={error} />,
+        customValidator: (v) => phoneError(v, { required: true }) || undefined,
       },
       {
         name: "password",
