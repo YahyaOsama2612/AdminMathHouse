@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { errText } from "@/components/admin/kit";
 
 // ── loading ─────────────────────────────────────────────────
@@ -23,6 +24,8 @@ export function useLoad(url) {
     return () => { alive = false; };
   }, [url, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
+  // live: load again quietly after any change (keeps what's on screen, no spinner)
+  useLive(() => { if (!url) return; api.get(url).then((r) => setState((s) => ({ ...s, data: r.data?.data ?? null }))).catch(() => {}); });
   return { ...state, reload };
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "@/api/api";
+import { useLiveTick } from "@/utils/live";
 import { PageHead, Tabs } from "@/components/admin/kit";
 import PaymentRecharge from "./PaymentRecharge/PaymentRecharge";
 import PaymentPackage from "./PaymentPackage/PaymentPackage";
@@ -21,12 +22,13 @@ export default function ReceiptsHub() {
   const navigate = useNavigate();
   const tab = TABS.find((t) => pathname.toLowerCase().startsWith(t.path)) || TABS[0];
   const [counts, setCounts] = useState({});
+  const live = useLiveTick();
 
   useEffect(() => {
     Promise.all(TABS.map((t) => api.get(`${t.endpoint}?limit=100`)
       .then((r) => [t.key, r.data?.data?.data?.pending?.length ?? 0]).catch(() => [t.key, 0])))
       .then((pairs) => setCounts(Object.fromEntries(pairs)));
-  }, [pathname]);
+  }, [pathname, live]);
 
   const Comp = tab.Comp;
   return (

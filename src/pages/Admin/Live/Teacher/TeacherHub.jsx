@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows, Stat, Tabs, errText, fmtDay, fmtStamp, fmtTime, refreshWaiting } from "@/components/admin/kit";
 
 /* Live → Teacher (MathPortal design): Sessions | Availability | Requests.
@@ -418,6 +419,7 @@ export default function TeacherHub() {
       setTeachers((x) => x || []);
     }
   }, []);
+  useLive(load); // live: load again after any change
   useEffect(() => { load(); }, [load]);
 
   const ql = q.trim().toLowerCase();

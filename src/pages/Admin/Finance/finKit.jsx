@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Paperclip, Printer, X } from "lucide-react";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { errText } from "@/components/admin/kit";
 
 /** Whole EGP, e.g. "15,000 EGP" (negative shown with a minus). */
@@ -28,6 +29,8 @@ export function useFin(path) {
       .catch((e) => setState((s) => ({ data: s.data, loading: false, error: errText(e, "Could not load") })));
   }, [path]);
   useEffect(() => { load(); }, [load]);
+  // live: load again quietly after any change (keeps what's on screen, no spinner)
+  useLive(() => { api.get(`/api/admin/finance${path}`).then((r) => setState((s) => ({ ...s, data: r.data?.data ?? null }))).catch(() => {}); });
   return { ...state, reload: load };
 }
 

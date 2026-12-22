@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { CalendarClock, X } from "lucide-react";
 import api from "@/api/api";
+import { useLiveTick } from "@/utils/live";
 import { PageHead, Tabs } from "@/components/admin/kit";
 import TimetableTab from "./TimetableTab";
 import AddSessionTab from "./AddSessionTab";
@@ -72,6 +73,7 @@ export default function PlannerHub() {
   const tab = TABS.includes(params.get("tab")) ? params.get("tab") : "schedule";
   const go = (t) => setParams(t === "schedule" ? {} : { tab: t }, { replace: true });
   const [waiting, setWaiting] = useState(0);
+  const live = useLiveTick();
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Students whose free times are waiting for a plan (step 1 → 2)
@@ -79,7 +81,7 @@ export default function PlannerHub() {
     api.get("/api/admin/availability-plans?status=pending_admin_review&limit=1")
       .then((r) => setWaiting(r.data?.data?.pagination?.total ?? 0))
       .catch(() => {});
-  }, [tab, plansVersion]);
+  }, [tab, plansVersion, live]);
 
   const steps = [
     ["build", "Students send free times", waiting ? `${waiting} student${waiting === 1 ? "" : "s"} waiting for a plan` : "Nobody is waiting for a plan"],

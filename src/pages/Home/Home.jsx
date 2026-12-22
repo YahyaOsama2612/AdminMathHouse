@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import api from "@/api/api";
+import { useLiveTick } from "@/utils/live";
 import useGet from "@/hooks/useGet";
 import Errorpage from "@/components/Errorpage";
 
@@ -119,6 +120,7 @@ export default function Home() {
     : { type, f: isoWeekStr(new Date(Date.now() - 21 * 864e5)), t: isoWeekStr(new Date()) });
   const applyCustom = () => setApplied(customRange(cf));
   const [extra, setExtra] = useState([]);
+  const live = useLiveTick();
 
   // Teacher and student requests also wait for an admin
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function Home() {
       { key: "teacher_requests", label: "Teacher requests", description: "Cover and cancel requests to answer", count: t, severity: "medium" },
       { key: "cancel_requests", label: "Student cancel requests", description: "Answer before the session starts", count: c, severity: "high" },
     ]));
-  }, []);
+  }, [live]);
 
   if (error && !data) return <Errorpage error={error} />;
   const d = data?.data;

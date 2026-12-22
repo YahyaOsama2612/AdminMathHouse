@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarClock, Check, RotateCw, Send, Trash2, Users, X } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { Pill, SkelRows, errText, fmtDay, fmtStamp, fmtTime, refreshWaiting } from "@/components/admin/kit";
 import {
   CourseSelect, PLANNER_API, SESSION_TYPES, STUDENT_STATE, SectionLabel, TEACHER_STATE, TYPE_COLORS,
@@ -71,6 +72,7 @@ export default function BuildPlanTab({ refreshKey = 0 }) {
       setListLoading(false);
     }
   }, []);
+  useLive(loadPlans); // live: load again after any change
   useEffect(() => { loadPlans(); }, [loadPlans, refreshKey]); // refreshKey: a student was marked inactive from the alert
 
   /* ---------- selected plan ---------- */

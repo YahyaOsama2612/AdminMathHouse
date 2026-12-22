@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Send, Users } from "lucide-react";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { Empty, Modal, Pill, SkelRows, errText, fmtDay, fmtTime } from "@/components/admin/kit";
 
 /* Live → Planner → Timetable (design: master-schedule).
@@ -259,6 +260,7 @@ export default function TimetableTab({ refreshKey = 0, onAdd }) {
       setData((d) => d || []);
     }
   }, [r.fetchFrom, r.fetchTo]);
+  useLive(load); // live: load again after any change
   useEffect(() => { load(); }, [load, refreshKey]);
 
   const all = data || [];

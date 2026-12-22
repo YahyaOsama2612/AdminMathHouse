@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { ArrowLeft, ExternalLink, FileText, Pencil } from "lucide-react";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { Pill, SkelRows, Stat, errText, fmtStamp } from "@/components/admin/kit";
 import { whenText } from "./HomeworkForm";
 
@@ -77,6 +78,7 @@ export default function Submissions({ id, onBack, onEdit, embedded = false }) {
       setFailed(true);
     }
   }, [id]);
+  useLive(load); // live: load again after any change
   useEffect(() => { load(); }, [load]);
 
   if (failed && !hw) return <p className="text-sm text-gray-500">Could not load the submissions.</p>;

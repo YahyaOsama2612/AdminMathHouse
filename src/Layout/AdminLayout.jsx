@@ -5,7 +5,9 @@ import {
   Bell,
   ChevronRight, Search, LogOut, Menu, UserPlus, X,
 } from "lucide-react";
-import api from "../api/api";
+import api, { API_URL } from "../api/api";
+import { getToken } from "../utils/auth";
+import { startLive, stopLive, useLive } from "../utils/live";
 import { WAITING_EVENT } from "@/components/admin/kit";
 import { BackgroundBar, BackgroundTasksProvider } from "@/context/BackgroundTasks";
 import { MAIN_ICONS, SUB_ICONS, SUB_ALIAS } from "./designIcons";
@@ -185,6 +187,7 @@ function useWaiting(pathname) {
     return () => { clearInterval(t); window.removeEventListener(WAITING_EVENT, force); };
   }, [load]);
   useEffect(() => { const t = setTimeout(load, 400); return () => clearTimeout(t); }, [pathname, load]);
+  useLive(() => load(true)); // a receipt sent, a request made… → the bell updates at once
   return counts;
 }
 
@@ -216,6 +219,7 @@ function useMyNotes(pathname) {
   }, []);
   useEffect(() => { load(true); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
   useEffect(() => { const t = setTimeout(load, 400); return () => clearTimeout(t); }, [pathname, load]);
+  useLive(() => load(true)); // students given to this assistant → the note (and its toast) at once
   const markRead = useCallback((ids) => {
     setNotes((list) => list.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)));
     api.patch("/api/admin/my-notifications/read", ids ? { ids } : {}).catch(() => {});
@@ -305,6 +309,8 @@ const AppLayout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState(null);
   const [q, setQ] = useState("");
+  // live updates for every page of the admin site (utils/live.js); reconnects only when the login changes
+  useEffect(() => { startLive(API_URL, getToken()); }, [location.pathname]);
   const counts = useWaiting(location.pathname);
   const { notes, markRead } = useMyNotes(location.pathname);
   const path = location.pathname;
@@ -337,6 +343,7 @@ const AppLayout = () => {
     setRail((r) => { try { localStorage.setItem("mp_a_sidebar", r ? "open" : "rail"); } catch { /* blocked */ } return !r; });
   };
   const signOut = () => {
+    stopLive();
     localStorage.removeItem("token");
     localStorage.removeItem("role");
     localStorage.removeItem("admin_profile");
