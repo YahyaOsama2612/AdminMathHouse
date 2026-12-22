@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import {
   Bell,
-  ChevronRight, Search, LogOut, Menu,
+  ChevronRight, Search, LogOut, Menu, UserPlus, X,
 } from "lucide-react";
 import api from "../api/api";
 import { WAITING_EVENT } from "@/components/admin/kit";
@@ -188,7 +188,57 @@ function useWaiting(pathname) {
   return counts;
 }
 
-function WaitingBell({ counts }) {
+/** "5 min ago" for a note's time */
+function ago(when) {
+  const t = new Date(when).getTime();
+  if (!t) return "";
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.round(h / 24);
+  return d < 7 ? `${d} day${d === 1 ? "" : "s"} ago` : new Date(when).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+const namesOf = (students = [], max = 3) => {
+  const n = students.map((s) => s.name).filter(Boolean);
+  return n.length <= max ? n.join(", ") : `${n.slice(0, max).join(", ")} and ${n.length - max} more`;
+};
+
+/** The signed-in admin's own notes (an assistant: "new students were added to you"), refreshed with the bell. */
+function useMyNotes(pathname) {
+  const [notes, setNotes] = useState([]);
+  const last = useRef(0);
+  const load = useCallback((force) => {
+    if (force !== true && (document.hidden || Date.now() - last.current < 20000)) return;
+    last.current = Date.now();
+    api.get("/api/admin/my-notifications").then((r) => setNotes(r?.data?.data?.notifications || [])).catch(() => {});
+  }, []);
+  useEffect(() => { load(true); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { const t = setTimeout(load, 400); return () => clearTimeout(t); }, [pathname, load]);
+  const markRead = useCallback((ids) => {
+    setNotes((list) => list.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)));
+    api.patch("/api/admin/my-notifications/read", ids ? { ids } : {}).catch(() => {});
+  }, []);
+  return { notes, markRead };
+}
+
+/** The toast an assistant sees once (per browser session) for each new note. */
+function NoteToast({ t, note, onOpen }) {
+  return (
+    <div className={`${t.visible ? "animate-in" : "opacity-0"} pointer-events-auto w-[min(26rem,calc(100vw-2rem))] bg-white rounded-2xl border border-gray-100 shadow-[0_20px_40px_-12px_rgba(16,24,40,.28)] p-4 flex gap-3 transition-opacity`} role="status">
+      <span className="w-10 h-10 shrink-0 rounded-xl bg-[#FDF2F2] text-[#7d0a0a] flex items-center justify-center"><UserPlus size={19} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold text-gray-900">{note.title}</p>
+        <p className="text-xs text-gray-500 mt-0.5">{namesOf(note.students)}</p>
+        <button onClick={() => { toast.dismiss(t.id); onOpen(note); }} className="mt-2 text-xs font-bold text-[#7d0a0a] hover:underline">See my students</button>
+      </div>
+      <button onClick={() => toast.dismiss(t.id)} className="w-7 h-7 shrink-0 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 flex items-center justify-center" aria-label="Close"><X size={15} /></button>
+    </div>
+  );
+}
+
+function WaitingBell({ counts, notes = [], onOpenNote, onReadAll }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const navigate = useNavigate();
@@ -198,7 +248,8 @@ function WaitingBell({ counts }) {
     return () => document.removeEventListener("click", close);
   }, []);
   const items = Object.entries(counts).filter(([k, n]) => n > 0 && k !== "receipts"); // "receipts" is the sidebar sum of the three receipt kinds
-  const total = items.reduce((a, [, n]) => a + n, 0);
+  const unread = notes.filter((n) => !n.read).length;
+  const total = items.reduce((a, [, n]) => a + n, 0) + unread;
   return (
     <div ref={wrap} className="relative">
       <button onClick={() => setOpen((o) => !o)} title="Waiting for you" aria-label="Notifications" aria-expanded={open} className={`nt-bell ${open ? "open" : ""}`}>
@@ -207,7 +258,28 @@ function WaitingBell({ counts }) {
       </button>
       {open && (
         <div className="nt-panel">
-          <div className="nt-head"><span className="nt-title">Waiting for you{total > 0 && <span className="nt-count">{total}</span>}</span></div>
+          {notes.length > 0 && (
+            <>
+              <div className="nt-head">
+                <span className="nt-title">For you{unread > 0 && <span className="nt-count">{unread}</span>}</span>
+                {unread > 0 && <button className="nt-link" onClick={onReadAll}>Mark all read</button>}
+              </div>
+              <div className="nt-list" style={{ maxHeight: "34vh" }}>
+                {notes.map((n) => (
+                  <button key={n.id} className={`nt-item ${n.read ? "" : "unread"}`} onClick={() => { setOpen(false); onOpenNote(n); }}>
+                    <span className="nt-icon brand"><UserPlus size={16} /></span>
+                    <span className="nt-body">
+                      <span className="nt-item-title">{n.title}</span>
+                      <span className="nt-text">{namesOf(n.students, 4)}</span>
+                      <span className="nt-meta">{ago(n.createdAt)} · open My students</span>
+                    </span>
+                    {!n.read && <span className="nt-dot" aria-label="Unread"></span>}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="nt-head"><span className="nt-title">Waiting for you{total - unread > 0 && <span className="nt-count">{total - unread}</span>}</span></div>
           <div className="nt-list">
             {items.length ? items.map(([k, n]) => (
               <button key={k} className="nt-item unread" onClick={() => { setOpen(false); navigate(BADGE_ROUTE[k]); }}>
@@ -234,7 +306,20 @@ const AppLayout = () => {
   const [openGroup, setOpenGroup] = useState(null);
   const [q, setQ] = useState("");
   const counts = useWaiting(location.pathname);
+  const { notes, markRead } = useMyNotes(location.pathname);
   const path = location.pathname;
+
+  // a note opened from the bell or the toast: read, and go to the assistant's students
+  const openNote = useCallback((n) => { if (!n.read) markRead([n.id]); navigate("/admin/my-students"); }, [markRead, navigate]);
+  // each unread note pops up once per browser session (e.g. right after signing in); it stays in the bell until opened
+  useEffect(() => {
+    let shown = [];
+    try { shown = JSON.parse(sessionStorage.getItem("mh_admin_toasted") || "[]"); } catch { /* storage off */ }
+    const fresh = notes.filter((n) => !n.read && !shown.includes(`${n.id}|${n.createdAt}`));
+    if (!fresh.length) return;
+    fresh.forEach((n) => toast.custom((t) => <NoteToast t={t} note={n} onOpen={openNote} />, { id: `note-${n.id}`, duration: 10000, position: "top-right" }));
+    try { sessionStorage.setItem("mh_admin_toasted", JSON.stringify([...shown, ...fresh.map((n) => `${n.id}|${n.createdAt}`)].slice(-50))); } catch { /* storage off */ }
+  }, [notes, openNote]);
 
   const menu = useMemo(() => MENU
     .map((g) => (g.children ? { ...g, children: g.children.filter((c) => canView(profile, c.module, c.explicit)) } : g))
@@ -255,6 +340,7 @@ const AppLayout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("role");
     localStorage.removeItem("admin_profile");
+    try { sessionStorage.removeItem("mh_admin_toasted"); } catch { /* storage off */ } // next sign-in shows unread notes again
     navigate("/");
   };
 
@@ -370,7 +456,7 @@ const AppLayout = () => {
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <WaitingBell counts={counts} />
+            <WaitingBell counts={counts} notes={notes} onOpenNote={openNote} onReadAll={() => markRead(null)} />
             <NavLink to="/admin/admin" className="flex items-center gap-3 rounded-xl px-2 py-1 hover:bg-gray-50 transition-colors shrink-0" title="Admins">
               <div className="text-right hidden sm:block">
                 <div className="text-xs font-bold text-gray-900">{profile?.name || "Admin"}</div>
