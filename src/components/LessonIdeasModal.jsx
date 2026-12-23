@@ -13,8 +13,16 @@ import { SecureVideoPlayer } from "@/Layout/SecureVideoPlayer";
 
 /** A Drive (Bunny) video of an idea, shown like the file link: click → it plays here. Bunny links are signed and
  *  expire, so there is no fixed URL to print — the link asks the backend for a fresh one (GET /api/drive/stream/:id). */
-function DriveVideoLink({ guid }) {
+function DriveVideoLink({ guid, deleted }) {
   const [state, setState] = useState(null); // null | { loading } | { url, title } | { error }
+  // the video is no longer in the video library (deleted from Drive): nothing to play
+  if (deleted) {
+    return (
+      <span className="text-sm text-red-600" title={`Video id: ${guid}`}>
+        🎥 Video deleted from the video library — upload it again in Drive, then run Sync for this course to link it back.
+      </span>
+    );
+  }
   const open = async () => {
     setState({ loading: true });
     try {
@@ -348,7 +356,7 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
                         🎥 Video: {idea.video}
                       </a>
                     )}
-                    {!idea.video && idea.bunnyGuid && <DriveVideoLink guid={idea.bunnyGuid} />}
+                    {!idea.video && idea.bunnyGuid && <DriveVideoLink guid={idea.bunnyGuid} deleted={idea.videoDeleted} />}
                   </div>
                 )}
               </div>
