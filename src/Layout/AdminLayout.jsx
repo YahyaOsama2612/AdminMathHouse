@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
 import {
   Bell,
-  ChevronRight, Search, LogOut, Menu, UserPlus, X,
+  ChevronRight, Search, LogOut, Menu, UserPlus, Users, X,
 } from "lucide-react";
 import api, { API_URL } from "../api/api";
 import { getToken } from "../utils/auth";
@@ -231,11 +231,11 @@ function useMyNotes(pathname) {
 function NoteToast({ t, note, onOpen }) {
   return (
     <div className={`${t.visible ? "animate-in" : "opacity-0"} pointer-events-auto w-[min(26rem,calc(100vw-2rem))] bg-white rounded-2xl border border-gray-100 shadow-[0_20px_40px_-12px_rgba(16,24,40,.28)] p-4 flex gap-3 transition-opacity`} role="status">
-      <span className="w-10 h-10 shrink-0 rounded-xl bg-[#FDF2F2] text-[#7d0a0a] flex items-center justify-center"><UserPlus size={19} /></span>
+      <span className="w-10 h-10 shrink-0 rounded-xl bg-[#FDF2F2] text-[#7d0a0a] flex items-center justify-center">{note.type === "parent_added" ? <Users size={19} /> : <UserPlus size={19} />}</span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-gray-900">{note.title}</p>
-        <p className="text-xs text-gray-500 mt-0.5">{namesOf(note.students)}</p>
-        <button onClick={() => { toast.dismiss(t.id); onOpen(note); }} className="mt-2 text-xs font-bold text-[#7d0a0a] hover:underline">See my students</button>
+        {note.students?.length > 0 && <p className="text-xs text-gray-500 mt-0.5">{note.type === "parent_added" ? "For " : ""}{namesOf(note.students)}</p>}
+        <button onClick={() => { toast.dismiss(t.id); onOpen(note); }} className="mt-2 text-xs font-bold text-[#7d0a0a] hover:underline">{note.linkText || "See my students"}</button>
       </div>
       <button onClick={() => toast.dismiss(t.id)} className="w-7 h-7 shrink-0 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 flex items-center justify-center" aria-label="Close"><X size={15} /></button>
     </div>
@@ -271,11 +271,11 @@ function WaitingBell({ counts, notes = [], onOpenNote, onReadAll }) {
               <div className="nt-list" style={{ maxHeight: "34vh" }}>
                 {notes.map((n) => (
                   <button key={n.id} className={`nt-item ${n.read ? "" : "unread"}`} onClick={() => { setOpen(false); onOpenNote(n); }}>
-                    <span className="nt-icon brand"><UserPlus size={16} /></span>
+                    <span className="nt-icon brand">{n.type === "parent_added" ? <Users size={16} /> : <UserPlus size={16} />}</span>
                     <span className="nt-body">
                       <span className="nt-item-title">{n.title}</span>
-                      <span className="nt-text">{namesOf(n.students, 4)}</span>
-                      <span className="nt-meta">{ago(n.createdAt)} · open My students</span>
+                      {n.students?.length > 0 && <span className="nt-text">{n.type === "parent_added" ? "For " : ""}{namesOf(n.students, 4)}</span>}
+                      <span className="nt-meta">{ago(n.createdAt)} · {(n.linkText || "See my students").toLowerCase()}</span>
                     </span>
                     {!n.read && <span className="nt-dot" aria-label="Unread"></span>}
                   </button>
@@ -316,7 +316,7 @@ const AppLayout = () => {
   const path = location.pathname;
 
   // a note opened from the bell or the toast: read, and go to the assistant's students
-  const openNote = useCallback((n) => { if (!n.read) markRead([n.id]); navigate("/admin/my-students"); }, [markRead, navigate]);
+  const openNote = useCallback((n) => { if (!n.read) markRead([n.id]); navigate(n.link || "/admin/my-students"); }, [markRead, navigate]);
   // each unread note pops up once per browser session (e.g. right after signing in); it stays in the bell until opened
   useEffect(() => {
     let shown = [];

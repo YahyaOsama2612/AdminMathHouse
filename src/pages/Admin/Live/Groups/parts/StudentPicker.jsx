@@ -112,16 +112,17 @@ export default function StudentPicker({ value = [], onChange, known = [], limit 
                 </th>
                 <th className="a-th">Name</th>
                 <th className="a-th">Nickname</th>
+                <th className="a-th">Phone</th>
                 <th className="a-th">Email</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
-                  <tr key={i}><td className="a-td" colSpan={4}><div className="skel h-6" /></td></tr>
+                  <tr key={i}><td className="a-td" colSpan={5}><div className="skel h-6" /></td></tr>
                 ))
               ) : rows.length === 0 ? (
-                <tr><td colSpan={4} className="py-10 text-center text-sm text-gray-400">{q ? `No students match “${q}”.` : "No students found."}</td></tr>
+                <tr><td colSpan={5} className="py-10 text-center text-sm text-gray-400">{q ? `No students match “${q}”.` : "No students found."}</td></tr>
               ) : rows.map((s) => {
                 const on = value.includes(s.value);
                 return (
@@ -134,6 +135,7 @@ export default function StudentPicker({ value = [], onChange, known = [], limit 
                       </div>
                     </td>
                     <td className="a-td font-semibold text-one">{s.nickname || "—"}</td>
+                    <td className="a-td text-gray-700 whitespace-nowrap" dir="ltr">{s.phone || "—"}</td>
                     <td className="a-td text-gray-600">{s.email || "—"}</td>
                   </tr>
                 );

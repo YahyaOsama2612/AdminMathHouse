@@ -9,6 +9,45 @@ import useDelete from "@/hooks/useDelete";
 import usePatch from "@/hooks/usePatch";
 import usePut from "@/hooks/usePut";
 import DrivePicker from "./Drivepicker";
+import { SecureVideoPlayer } from "@/Layout/SecureVideoPlayer";
+
+/** A Drive (Bunny) video of an idea, shown like the file link: click → it plays here. Bunny links are signed and
+ *  expire, so there is no fixed URL to print — the link asks the backend for a fresh one (GET /api/drive/stream/:id). */
+function DriveVideoLink({ guid }) {
+  const [state, setState] = useState(null); // null | { loading } | { url, title } | { error }
+  const open = async () => {
+    setState({ loading: true });
+    try {
+      const r = await api.get(`/api/drive/stream/${guid}`);
+      const v = r?.data?.data?.video || r?.data?.video || {};
+      if (!v.streamUrl) throw new Error("This video can't be played right now.");
+      setState({ url: v.streamUrl, title: v.title || "Video" });
+    } catch (e) {
+      setState({ error: e?.response?.data?.message || e?.response?.data?.error?.message || e?.message || "Could not open the video" });
+    }
+  };
+  return (
+    <>
+      <button type="button" onClick={open} className="text-sm text-blue-600 underline break-all text-left">
+        🎥 Video: {state?.title || "Watch video"}{state?.loading ? " (loading…)" : ""}
+      </button>
+      {state?.error && <span className="text-xs text-red-600">{state.error}</span>}
+      {state?.url && (
+        <div className="fixed inset-0 z-[200] bg-black/70 flex items-center justify-center p-3 sm:p-6" onClick={() => setState((x) => ({ title: x?.title }))}>
+          <div className="w-full max-w-4xl bg-gray-950 rounded-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-white">
+              <p className="font-semibold truncate">🎥 {state.title}</p>
+              <button type="button" onClick={() => setState((x) => ({ title: x?.title }))} className="w-8 h-8 rounded-lg hover:bg-white/10 text-white/80" aria-label="Close video">✕</button>
+            </div>
+            <div className="aspect-video">
+              <SecureVideoPlayer streamUrl={state.url} studentIdentifier="Admin / Instructor View" autoplay />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 const LessonIdeasModal = ({ open, onClose, lessonId }) => {
   // ✅ كل الـ hooks لازم تتنادى قبل أي early return (Rules of Hooks)
@@ -309,11 +348,7 @@ const LessonIdeasModal = ({ open, onClose, lessonId }) => {
                         🎥 Video: {idea.video}
                       </a>
                     )}
-                    {!idea.video && idea.bunnyGuid && (
-                      <p className="text-sm text-gray-600" title={`Drive video id: ${idea.bunnyGuid}`}>
-                        🎥 Drive video attached
-                      </p>
-                    )}
+                    {!idea.video && idea.bunnyGuid && <DriveVideoLink guid={idea.bunnyGuid} />}
                   </div>
                 )}
               </div>
