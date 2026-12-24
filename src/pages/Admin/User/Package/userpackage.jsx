@@ -9,7 +9,8 @@ import { Card, Empty, Modal, PageHead, Pill, SkelRows, Stat, errText } from "@/c
 /* Student → Packages: the packages of the student's category, which ones they bought,
    and enrolling them in one with a manual payment method.
    GET  /api/admin/student/:id/packages
-   POST /api/admin/student/:id/packages { packageId, paymentMethodId } */
+   POST /api/admin/student/:id/packages { packageId, paymentMethodId, amount?, note? } — amount = any price the admin
+   types (0 allowed; the package's price when left out), recorded as a completed payment "Sold by admin …" */
 
 const TYPE_TONE = { live: "blue", exam: "amber", question: "purple" };
 const REASONS = ["Compensation", "Free trial", "Sibling discount", "Teacher's mistake", "Gift"];
@@ -195,6 +196,8 @@ const UserPackage = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [confirmPkg, setConfirmPkg] = useState(null);
+  const [price, setPrice] = useState(""); // what the student pays for confirmPkg (starts at the package price)
+  const [note, setNote] = useState("");
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
 
@@ -205,20 +208,25 @@ const UserPackage = () => {
   const all = useMemo(() => (Array.isArray(rootData?.packages) ? rootData.packages : []), [rootData]);
   const ql = q.trim().toLowerCase();
   const list = all.filter((p) => (type === "all" || p.type === type) && (!ql || String(p.name || "").toLowerCase().includes(ql)));
-  const methodName = paymentMethods.find((m) => String(m.id) === String(selectedPaymentMethod))?.name;
 
+  // the payment method is chosen in the Sell window (one method → picked for you)
   const askEnroll = (pkg) => {
-    if (!selectedPaymentMethod) { toast.error("Choose a payment method first, then enroll the package."); return; }
+    setSelectedPaymentMethod(paymentMethods.length === 1 ? String(paymentMethods[0].id) : "");
+    setPrice(String(pkg.price ?? ""));
+    setNote("");
     setConfirmPkg(pkg);
   };
 
   const enroll = async () => {
     const row = confirmPkg;
     if (!row?.id) return;
+    const amount = price === "" ? NaN : Number(price);
+    if (!Number.isFinite(amount) || amount < 0) { toast.error("Write the price (0 or more)"); return; }
+    if (!selectedPaymentMethod) { toast.error("Choose the payment method"); return; }
     setActionLoading(true);
     try {
-      await axios.post(`/api/admin/student/${studentId}/packages`, { packageId: row.id, paymentMethodId: selectedPaymentMethod });
-      toast.success(`${row.name} enrolled for ${student?.name || "the student"}`);
+      await axios.post(`/api/admin/student/${studentId}/packages`, { packageId: row.id, paymentMethodId: selectedPaymentMethod, amount, note: note.trim() });
+      toast.success(`${row.name} sold to ${student?.name || "the student"} for ${amount} EGP`);
       setConfirmPkg(null);
       await refetch();
     } catch (err) {
@@ -262,10 +270,6 @@ const UserPackage = () => {
               <option value="exam">Exam</option>
               <option value="question">Question</option>
             </select>
-            <select value={selectedPaymentMethod} onChange={(e) => setSelectedPaymentMethod(e.target.value)} className={`${sel} ${selectedPaymentMethod ? "" : "!border-amber-300"}`} aria-label="Payment method">
-              <option value="">Payment method…</option>
-              {paymentMethods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
             <span className="text-xs text-gray-400 col-span-2 md:ml-auto">{list.length} of {all.length}</span>
           </div>
 
@@ -284,9 +288,12 @@ const UserPackage = () => {
                       <td className="a-td">{p.purchaseCount || 0}</td>
                       <td className="a-td text-right">
                         {p.isPurchasedBefore ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-green-700" title="Cancelling an enrolment is done from finance / payments."><Check size={14} /> Enrolled</span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-green-700" title="Cancelling an enrolment is done from finance / payments."><Check size={14} /> Enrolled</span>
+                            <button onClick={() => askEnroll(p)} disabled={actionLoading} className="a-btn !py-1.5 !px-3" title="Sell it again (e.g. more live sessions)">Sell again</button>
+                          </span>
                         ) : (
-                          <button onClick={() => askEnroll(p)} disabled={actionLoading} className="a-btn !py-1.5 !px-3">Enroll</button>
+                          <button onClick={() => askEnroll(p)} disabled={actionLoading} className="a-btn !py-1.5 !px-3">Sell</button>
                         )}
                       </td>
                     </tr>
@@ -302,14 +309,34 @@ const UserPackage = () => {
 
       {confirmPkg && (
         <Modal
-          title="Enroll this package?"
+          title="Sell this package"
           onClose={() => !actionLoading && setConfirmPkg(null)}
           actions={<>
             <button onClick={() => setConfirmPkg(null)} disabled={actionLoading} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50">Cancel</button>
-            <button onClick={enroll} disabled={actionLoading} className="a-btn primary !py-2">{actionLoading ? "Enrolling…" : "Enroll"}</button>
+            <button onClick={enroll} disabled={actionLoading} className="a-btn primary !py-2">{actionLoading ? "Selling…" : price !== "" && Number.isFinite(Number(price)) ? `Sell for ${Number(price)} EGP` : "Sell"}</button>
           </>}
         >
-          <p>Enroll <b>{student?.name}</b> in <b>{confirmPkg.name}</b> for <b>{confirmPkg.price} EGP</b>, paid by <b>{methodName}</b>?</p>
+          <p className="mb-3"><b>{confirmPkg.name}</b> for <b>{student?.name}</b> — adds {confirmPkg.number} {confirmPkg.type} to the balance.</p>
+          <div className="mb-3">
+            <label className="a-lbl-f">Payment method</label>
+            <select value={selectedPaymentMethod} onChange={(e) => setSelectedPaymentMethod(e.target.value)} className={`a-inp ${selectedPaymentMethod ? "" : "!border-amber-300"}`} aria-label="Payment method">
+              <option value="">Choose how the student paid…</option>
+              {paymentMethods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            {!paymentMethods.length && <p className="text-[11px] text-amber-700 mt-1">No active manual payment method — add one in Payment Methods first.</p>}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="a-lbl-f">Price the student pays (EGP)</label>
+              <input type="number" min="0" step="1" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 500" className="a-inp" />
+              <p className="text-[11px] mt-1 text-gray-400">Normal price {confirmPkg.price} EGP{price !== "" && Number(price) !== Number(confirmPkg.price) ? (Number(price) < Number(confirmPkg.price) ? ` — ${Number(confirmPkg.price) - Number(price)} EGP less` : ` — ${Number(price) - Number(confirmPkg.price)} EGP more`) : ""}</p>
+            </div>
+            <div>
+              <label className="a-lbl-f">Note (optional)</label>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="e.g. sibling discount" className="a-inp" />
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-3">A completed payment for this price is recorded (Payments, Finance and Reports show it as “Sold by admin”).</p>
         </Modal>
       )}
     </div>

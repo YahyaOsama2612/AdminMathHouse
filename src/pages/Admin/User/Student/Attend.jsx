@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, CalendarPlus } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Tag } from "lucide-react";
 import useGet from "@/hooks/useGet";
 import Errorpage from "@/components/Errorpage";
 import axios from "@/api/api";
 import { Empty, Pill, SkelRows, Stat } from "@/components/admin/kit";
 import { SearchBox } from "./parts/shared";
 import StudentReports from "./parts/report/StudentReports";
+import SellModal from "./parts/SellModal";
 
 /* Admin → Students → Content & attendance (MathPortal "attPage" design).
    GET  /api/admin/student/:id/content   → { student, content: [course → chapters → lessons] }
-   POST /api/admin/student/:id/enroll    → { courses, chapters, lessons: [{ id, priceId:null }], action, extraDays? } */
+   POST /api/admin/student/:id/enroll    → { courses, chapters, lessons: [{ id, priceId:null }], action, extraDays? }
+   "Sell" on a row: sell it at any price (parts/SellModal.jsx → POST /api/admin/student/:id/sell) */
 
 const Switch = ({ on, disabled, onChange, label }) => (
   <button
@@ -40,6 +42,7 @@ const Attend = () => {
   const [q, setQ] = useState("");
   // "sheet" = mark each owned lesson Attended / Absent; "enroll" = open or remove content
   const [tab, setTab] = useState("sheet");
+  const [selling, setSelling] = useState(null); // { id, type, name } — the row being sold
 
   const { data, error, refetch } = useGet(`/api/admin/student/${studentId}/content`);
 
@@ -171,8 +174,23 @@ const Attend = () => {
       <span className="inline-block w-[74px] text-center text-xs text-gray-300">—</span>
     );
 
+  // sell at the admin's price (only what the student doesn't have yet)
+  const sellBtn = (row) =>
+    row.isEnrolled ? null : (
+      <button
+        type="button"
+        disabled={actionLoading}
+        onClick={() => setSelling(row)}
+        title={`Sell ${row.name} to ${studentName} at any price`}
+        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[#7d0a0a]/30 bg-[#FDF2F2] text-xs font-bold text-one hover:bg-one hover:text-white disabled:opacity-40 whitespace-nowrap"
+      >
+        <Tag size={13} /> Sell
+      </button>
+    );
+
   return (
     <div>
+      {selling && <SellModal studentId={studentId} studentName={studentName} row={selling} onClose={() => setSelling(null)} onSold={refetch} />}
       <button
         type="button"
         onClick={() => navigate("/admin/users/students")}
@@ -279,6 +297,7 @@ const Attend = () => {
               onChange={(v) => handleEnrollmentChange({ id: course.id, type: "course", name: course.name }, v)}
             />
             {daysBtn({ id: course.id, type: "course", name: course.name, isEnrolled: course.isEnrolled })}
+            {sellBtn({ id: course.id, type: "course", name: course.name, isEnrolled: course.isEnrolled })}
             <SearchBox value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chapters or lessons..." className="w-full md:w-64 md:ml-auto" />
           </section>
 
@@ -308,6 +327,7 @@ const Attend = () => {
                         onChange={(v) => handleEnrollmentChange({ id: ch.id, type: "chapter", name: ch.name }, v)}
                       />
                       {daysBtn({ id: ch.id, type: "chapter", name: ch.name, isEnrolled: ch.isEnrolled })}
+                      {sellBtn({ id: ch.id, type: "chapter", name: ch.name, isEnrolled: ch.isEnrolled })}
                     </div>
                     {lessons.length === 0 ? (
                       <p className="px-5 py-4 text-sm text-gray-400">No lessons in this chapter.</p>
@@ -329,6 +349,7 @@ const Attend = () => {
                                 onChange={(v) => handleEnrollmentChange({ id: l.id, type: "lesson", name: l.name }, v)}
                               />
                               {daysBtn({ id: l.id, type: "lesson", name: l.name, isEnrolled: l.isEnrolled })}
+                              {sellBtn({ id: l.id, type: "lesson", name: l.name, isEnrolled: l.isEnrolled })}
                             </div>
                           );
                         })}
