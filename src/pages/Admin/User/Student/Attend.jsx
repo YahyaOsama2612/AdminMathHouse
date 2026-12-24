@@ -9,6 +9,7 @@ import { Empty, Pill, SkelRows, Stat } from "@/components/admin/kit";
 import { SearchBox } from "./parts/shared";
 import StudentReports from "./parts/report/StudentReports";
 import SellModal from "./parts/SellModal";
+import { PriceTag } from "./parts/money";
 
 /* Admin → Students → Content & attendance (MathPortal "attPage" design).
    GET  /api/admin/student/:id/content   → { student, content: [course → chapters → lessons] }
@@ -289,6 +290,7 @@ const Attend = () => {
               <h2 className="font-bold text-gray-900">{course.name}</h2>
               <p className="text-xs text-gray-400">{course.categoryName || "Main Category"}</p>
             </div>
+            <PriceTag egp={course.price?.egp} usd={course.price?.usd} className="text-sm" />
             <Pill tone={course.isEnrolled ? "green" : "gray"}>{course.isEnrolled ? "Enrolled" : "Not enrolled"}</Pill>
             <Switch
               on={course.isEnrolled}
@@ -320,6 +322,7 @@ const Attend = () => {
                       <span className="text-xs font-bold text-gray-400 whitespace-nowrap">
                         {done}/{allLessons.length} lessons enrolled
                       </span>
+                      <PriceTag egp={ch.price?.egp} usd={ch.price?.usd} className="text-sm" />
                       <Switch
                         on={ch.isEnrolled}
                         disabled={actionLoading}
@@ -341,6 +344,7 @@ const Attend = () => {
                                 <p className="text-[11px] font-bold text-gray-400 uppercase">Lesson {lNo}</p>
                                 <p className={`font-semibold ${l.isEnrolled ? "text-gray-800" : "text-gray-500"}`}>{l.name}</p>
                               </div>
+                              <PriceTag egp={l.price?.egp} usd={l.price?.usd} className="text-sm" />
                               <Pill tone={l.isEnrolled ? "green" : "gray"}>{l.isEnrolled ? "Enrolled" : "Not enrolled"}</Pill>
                               <Switch
                                 on={l.isEnrolled}

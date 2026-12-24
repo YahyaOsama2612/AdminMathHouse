@@ -201,7 +201,7 @@ const SearchStudents = ({ value = [], onChange, error, limit = 10, showBalance =
           {empty.length > 0 && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
               <p className="font-bold">{empty.length === 1 ? "1 student has" : `${empty.length} students have`} no live sessions left</p>
-              <p className="text-xs text-red-800 mt-0.5">They can still be added. If they attend with 0 sessions, nothing is taken and the session counts as unpaid. To give them a free session first, open their page, use "Give free sessions", then press "Refresh balances".</p>
+              <p className="text-xs text-red-800 mt-0.5">They can still be added. They see the session in their upcoming sessions with a lock — no meeting link, no files, and they can't join — until they buy a live package (or you give them sessions). If you mark them present yourself, nothing is taken and it counts as unpaid. To give them a free session, open their page, use "Give free sessions", then press "Refresh balances".</p>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {empty.map((s) => (
                   <a key={s.id} href={`/admin/users/packages/${s.id}`} target="_blank" rel="noreferrer"

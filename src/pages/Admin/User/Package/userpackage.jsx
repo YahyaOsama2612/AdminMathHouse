@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpen, Check, Gift, Package } from "lucide-react";
 import useGet from "@/hooks/useGet";
 import axios from "@/api/api";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows, Stat, errText } from "@/components/admin/kit";
+import { CurrencyButtons, PriceTag, UsdHint, moneyText } from "../Student/parts/money";
 
 /* Student → Packages: the packages of the student's category, which ones they bought,
    and enrolling them in one with a manual payment method.
@@ -198,6 +199,7 @@ const UserPackage = () => {
   const [confirmPkg, setConfirmPkg] = useState(null);
   const [price, setPrice] = useState(""); // what the student pays for confirmPkg (starts at the package price)
   const [note, setNote] = useState("");
+  const [currency, setCurrency] = useState("EGP"); // what the student pays in (the Sell window's EGP / USD buttons)
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
   const [course, setCourse] = useState("all");
@@ -206,6 +208,7 @@ const UserPackage = () => {
   const rootData = data?.data?.data;
   const student = rootData?.student;
   const paymentMethods = rootData?.manualPaymentMethods || [];
+  const rate = rootData?.egpPerUsd || null; // EGP for 1 USD
   const all = useMemo(() => (Array.isArray(rootData?.packages) ? rootData.packages : []), [rootData]);
   const ql = q.trim().toLowerCase();
   // the courses the packages belong to (for the Course filter), A→Z
@@ -221,9 +224,16 @@ const UserPackage = () => {
   // the payment method is chosen in the Sell window (one method → picked for you)
   const askEnroll = (pkg) => {
     setSelectedPaymentMethod(paymentMethods.length === 1 ? String(paymentMethods[0].id) : "");
-    setPrice(String(pkg.price ?? ""));
+    setCurrency("EGP");
+    setPrice(String(Number(pkg.price ?? 0)));
     setNote("");
     setConfirmPkg(pkg);
+  };
+  const normalOf = (pkg, cur) => Number((cur === "USD" ? pkg?.priceUsd : pkg?.price) ?? 0);
+  const pickCurrency = (cur) => {
+    setCurrency(cur);
+    const n = normalOf(confirmPkg, cur);
+    setPrice(cur === "USD" && !n ? "" : String(n)); // no USD price set → the admin types it
   };
 
   const enroll = async () => {
@@ -232,10 +242,11 @@ const UserPackage = () => {
     const amount = price === "" ? NaN : Number(price);
     if (!Number.isFinite(amount) || amount < 0) { toast.error("Write the price (0 or more)"); return; }
     if (!selectedPaymentMethod) { toast.error("Choose the payment method"); return; }
+    if (currency === "USD" && !rate) { toast.error("The USD → EGP rate is missing — set it in Settings → Currencies"); return; }
     setActionLoading(true);
     try {
-      await axios.post(`/api/admin/student/${studentId}/packages`, { packageId: row.id, paymentMethodId: selectedPaymentMethod, amount, note: note.trim() });
-      toast.success(`${row.name} sold to ${student?.name || "the student"} for ${amount} EGP`);
+      await axios.post(`/api/admin/student/${studentId}/packages`, { packageId: row.id, paymentMethodId: selectedPaymentMethod, amount, currency, note: note.trim() });
+      toast.success(`${row.name} sold to ${student?.name || "the student"} for ${moneyText(amount, currency)}`);
       setConfirmPkg(null);
       await refetch();
     } catch (err) {
@@ -300,7 +311,7 @@ const UserPackage = () => {
                       </td>
                       <td className="a-td"><Pill tone={TYPE_TONE[p.type] || "gray"}>{String(p.type || "—").toUpperCase()}</Pill></td>
                       <td className="a-td font-semibold text-gray-800">{p.number ?? "—"}</td>
-                      <td className="a-td font-semibold text-gray-800 whitespace-nowrap">{p.price} EGP</td>
+                      <td className="a-td"><PriceTag egp={p.price} usd={p.priceUsd} /></td>
                       <td className="a-td whitespace-nowrap">{p.duration} Days</td>
                       <td className="a-td">{p.purchaseCount || 0}</td>
                       <td className="a-td text-right">
@@ -330,7 +341,7 @@ const UserPackage = () => {
           onClose={() => !actionLoading && setConfirmPkg(null)}
           actions={<>
             <button onClick={() => setConfirmPkg(null)} disabled={actionLoading} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50">Cancel</button>
-            <button onClick={enroll} disabled={actionLoading} className="a-btn primary !py-2">{actionLoading ? "Selling…" : price !== "" && Number.isFinite(Number(price)) ? `Sell for ${Number(price)} EGP` : "Sell"}</button>
+            <button onClick={enroll} disabled={actionLoading} className="a-btn primary !py-2">{actionLoading ? "Selling…" : price !== "" && Number.isFinite(Number(price)) ? `Sell for ${moneyText(price, currency)}` : "Sell"}</button>
           </>}
         >
           <p className="mb-3"><b>{confirmPkg.name}</b>{confirmPkg.courseName ? <> (course <b>{confirmPkg.courseName}</b>)</> : null} for <b>{student?.name}</b> — adds {confirmPkg.number} {confirmPkg.type} to the balance.</p>
@@ -342,11 +353,25 @@ const UserPackage = () => {
             </select>
             {!paymentMethods.length && <p className="text-[11px] text-amber-700 mt-1">No active manual payment method — add one in Payment Methods first.</p>}
           </div>
+          <div className="mb-3">
+            <label className="a-lbl-f">The student pays in</label>
+            <CurrencyButtons value={currency} onChange={pickCurrency} disabled={actionLoading} />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="a-lbl-f">Price the student pays (EGP)</label>
-              <input type="number" min="0" step="1" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 500" className="a-inp" />
-              <p className="text-[11px] mt-1 text-gray-400">Normal price {confirmPkg.price} EGP{price !== "" && Number(price) !== Number(confirmPkg.price) ? (Number(price) < Number(confirmPkg.price) ? ` — ${Number(confirmPkg.price) - Number(price)} EGP less` : ` — ${Number(price) - Number(confirmPkg.price)} EGP more`) : ""}</p>
+              <label className="a-lbl-f">Price the student pays ({currency})</label>
+              <input type="number" min="0" step={currency === "USD" ? "0.01" : "1"} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={currency === "USD" ? "e.g. 50" : "e.g. 500"} className="a-inp" />
+              {(() => {
+                const normal = normalOf(confirmPkg, currency);
+                const d = price === "" ? 0 : Number(price) - normal;
+                return (
+                  <p className="text-[11px] mt-1 text-gray-400">
+                    {currency === "USD" && !normal ? "No USD price set for this package — type it" : `Normal price ${moneyText(normal, currency)}`}
+                    {normal > 0 && price !== "" && d !== 0 ? (d < 0 ? ` — ${moneyText(-d, currency)} less` : ` — ${moneyText(d, currency)} more`) : ""}
+                  </p>
+                );
+              })()}
+              {currency === "USD" && <UsdHint amount={price === "" ? NaN : price} rate={rate} />}
             </div>
             <div>
               <label className="a-lbl-f">Note (optional)</label>

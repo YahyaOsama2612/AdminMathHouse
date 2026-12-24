@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import axios from "@/api/api";
 import { Modal, errText } from "@/components/admin/kit";
+import { CurrencyButtons, UsdHint, egpText, usdText, moneyText } from "./money";
 
 /* Sell a course / chapter / lesson to a student at ANY price the admin types (0 allowed).
    It records a completed payment for that price ("Sold by admin …", in Payments / Finance / Reports) and opens it
@@ -16,6 +17,7 @@ export default function SellModal({ studentId, studentName, row, onClose, onSold
   const [extraDays, setExtraDays] = useState("");
   const [methodId, setMethodId] = useState("");
   const [note, setNote] = useState("");
+  const [currency, setCurrency] = useState("EGP"); // the student pays in EGP or USD
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -36,21 +38,31 @@ export default function SellModal({ studentId, studentName, row, onClose, onSold
   const plan = useMemo(() => (opts?.plans || []).find((p) => p.id === planId) || null, [opts, planId]);
   const n = amount === "" ? NaN : Number(amount);
   const days = (plan ? Number(plan.days) || 0 : 0) + (Number(extraDays) || 0);
-  const diff = plan && Number.isFinite(n) ? n - plan.price : 0;
+  const normalOf = (p, cur) => (p ? Number((cur === "USD" ? p.priceUsd : p.price) ?? 0) : 0);
+  const normal = normalOf(plan, currency);
+  const diff = plan && normal > 0 && Number.isFinite(n) ? n - normal : 0;
+  const rate = opts?.egpPerUsd || null;
 
   const pickPlan = (id) => {
     setPlanId(id);
     const p = (opts?.plans || []).find((x) => x.id === id);
-    if (p) setAmount(String(p.price)); // the normal price as a start — change it freely
+    if (p) setAmount(currency === "USD" && !normalOf(p, "USD") ? "" : String(normalOf(p, currency))); // the normal price as a start — change it freely
+  };
+
+  const pickCurrency = (cur) => {
+    setCurrency(cur);
+    const v = normalOf(plan, cur);
+    setAmount(plan ? (cur === "USD" && !v ? "" : String(v)) : "");
   };
 
   const sell = async () => {
     if (!Number.isFinite(n) || n < 0) { toast.error("Write the price (0 or more)"); return; }
     if (!methodId) { toast.error("Choose the payment method"); return; }
+    if (currency === "USD" && !rate) { toast.error("The USD → EGP rate is missing — set it in Settings → Currencies"); return; }
     setSaving(true);
     try {
       const r = await axios.post(`/api/admin/student/${studentId}/sell`, {
-        type: row.type, itemId: row.id, priceId: planId || null, extraDays: Number(extraDays) || 0, amount: n, paymentMethodId: methodId, note: note.trim(),
+        type: row.type, itemId: row.id, priceId: planId || null, extraDays: Number(extraDays) || 0, amount: n, currency, paymentMethodId: methodId, note: note.trim(),
       });
       toast.success(r?.data?.data?.message || `${row.name} sold`);
       onSold?.();
@@ -70,7 +82,7 @@ export default function SellModal({ studentId, studentName, row, onClose, onSold
       actions={<>
         <button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50">Cancel</button>
         <button type="button" onClick={sell} disabled={saving || !opts || !!opts?.owned} className="a-btn primary !py-2">
-          {saving ? "Selling…" : Number.isFinite(n) ? `Sell for ${n} EGP` : "Sell"}
+          {saving ? "Selling…" : Number.isFinite(n) ? `Sell for ${moneyText(n, currency)}` : "Sell"}
         </button>
       </>}
     >
@@ -85,20 +97,29 @@ export default function SellModal({ studentId, studentName, row, onClose, onSold
             <div>
               <label className="a-lbl-f">Plan (how long it stays open)</label>
               <select value={planId} onChange={(e) => pickPlan(e.target.value)} className="a-inp">
-                {opts.plans.map((p) => <option key={p.id} value={p.id}>{p.label} — {p.days} days — normal price {p.price} EGP{p.isDefault ? " (default)" : ""}</option>)}
+                {opts.plans.map((p) => <option key={p.id} value={p.id}>{p.label} — {p.days} days — {egpText(p.price)} / {p.priceUsd > 0 ? usdText(p.priceUsd) : "no USD price"}{p.isDefault ? " (default)" : ""}</option>)}
               </select>
             </div>
           ) : <p className="text-xs text-gray-500 bg-gray-50 rounded-xl px-3 py-2">This {kind.toLowerCase()} has no price plan: it opens with no end date (or for the extra days below).</p>}
 
+          <div>
+            <label className="a-lbl-f">The student pays in</label>
+            <CurrencyButtons value={currency} onChange={pickCurrency} disabled={saving} />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="a-lbl-f">Price the student pays (EGP)</label>
-              <input type="number" min="0" step="1" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 500" className="a-inp" />
+              <label className="a-lbl-f">Price the student pays ({currency})</label>
+              <input type="number" min="0" step={currency === "USD" ? "0.01" : "1"} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={currency === "USD" ? "e.g. 50" : "e.g. 500"} className="a-inp" />
+              {plan && (
+                <p className="text-[11px] mt-1 text-gray-400">{normal > 0 ? `Normal price ${moneyText(normal, currency)}` : currency === "USD" ? "No USD price set for this plan — type it" : "Normal price 0 EGP"}</p>
+              )}
               {plan && Number.isFinite(n) && diff !== 0 && (
-                <p className={`text-[11px] mt-1 font-semibold ${diff < 0 ? "text-green-700" : "text-amber-700"}`}>
-                  {diff < 0 ? `${-diff} EGP less than the normal price` : `${diff} EGP more than the normal price`}{n === 0 ? " — free" : ""}
+                <p className={`text-[11px] font-semibold ${diff < 0 ? "text-green-700" : "text-amber-700"}`}>
+                  {diff < 0 ? `${moneyText(-diff, currency)} less than the normal price` : `${moneyText(diff, currency)} more than the normal price`}{n === 0 ? " — free" : ""}
                 </p>
               )}
+              {currency === "USD" && <UsdHint amount={n} rate={rate} />}
             </div>
             <div>
               <label className="a-lbl-f">Extra days (optional)</label>
