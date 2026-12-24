@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { ArrowLeft, Check, Gift, Package } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Gift, Package } from "lucide-react";
 import useGet from "@/hooks/useGet";
 import axios from "@/api/api";
 import { Card, Empty, Modal, PageHead, Pill, SkelRows, Stat, errText } from "@/components/admin/kit";
@@ -200,6 +200,7 @@ const UserPackage = () => {
   const [note, setNote] = useState("");
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
+  const [course, setCourse] = useState("all");
 
   const { data, loading, error, refetch } = useGet(`/api/admin/student/${studentId}/packages`);
   const rootData = data?.data?.data;
@@ -207,7 +208,15 @@ const UserPackage = () => {
   const paymentMethods = rootData?.manualPaymentMethods || [];
   const all = useMemo(() => (Array.isArray(rootData?.packages) ? rootData.packages : []), [rootData]);
   const ql = q.trim().toLowerCase();
-  const list = all.filter((p) => (type === "all" || p.type === type) && (!ql || String(p.name || "").toLowerCase().includes(ql)));
+  // the courses the packages belong to (for the Course filter), A→Z
+  const courseOptions = useMemo(() => {
+    const m = new Map();
+    for (const p of all) m.set(p.courseId || "none", p.courseName || "No course");
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [all]);
+  const list = all.filter((p) => (type === "all" || p.type === type)
+    && (course === "all" || (p.courseId || "none") === course)
+    && (!ql || `${p.name || ""} ${p.courseName || ""} ${p.categoryName || ""}`.toLowerCase().includes(ql)));
 
   // the payment method is chosen in the Sell window (one method → picked for you)
   const askEnroll = (pkg) => {
@@ -263,12 +272,16 @@ const UserPackage = () => {
           )}
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-3 mb-4 grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search packages…" className={`${sel} col-span-2 md:flex-1 md:min-w-[200px]`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search package or course…" className={`${sel} col-span-2 md:flex-1 md:min-w-[200px]`} />
             <select value={type} onChange={(e) => setType(e.target.value)} className={sel}>
               <option value="all">All types</option>
               <option value="live">Live</option>
               <option value="exam">Exam</option>
               <option value="question">Question</option>
+            </select>
+            <select value={course} onChange={(e) => setCourse(e.target.value)} className={sel} aria-label="Course">
+              <option value="all">All courses</option>
+              {courseOptions.map(([cid, name]) => <option key={cid} value={cid}>{name}</option>)}
             </select>
             <span className="text-xs text-gray-400 col-span-2 md:ml-auto">{list.length} of {all.length}</span>
           </div>
@@ -276,11 +289,15 @@ const UserPackage = () => {
           <Card bodyClass="">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr>{["Package", "Type", "Count", "Price", "Duration", "Purchases", ""].map((h, i) => <th key={i} className="a-th">{h}</th>)}</tr></thead>
+                <thead><tr>{["Package", "Course", "Type", "Count", "Price", "Duration", "Purchases", ""].map((h, i) => <th key={i} className="a-th">{h}</th>)}</tr></thead>
                 <tbody>
                   {list.map((p) => (
                     <tr key={p.id} className="a-tr">
                       <td className="a-td font-bold text-gray-800">{p.name}</td>
+                      <td className="a-td">
+                        {p.courseName ? <span className="inline-flex items-center gap-1.5 font-semibold text-gray-800"><BookOpen size={14} className="text-one shrink-0" />{p.courseName}</span> : <span className="text-gray-400">No course</span>}
+                        {p.categoryName && <span className="block text-[11px] text-gray-400">{p.categoryName}</span>}
+                      </td>
                       <td className="a-td"><Pill tone={TYPE_TONE[p.type] || "gray"}>{String(p.type || "—").toUpperCase()}</Pill></td>
                       <td className="a-td font-semibold text-gray-800">{p.number ?? "—"}</td>
                       <td className="a-td font-semibold text-gray-800 whitespace-nowrap">{p.price} EGP</td>
@@ -298,7 +315,7 @@ const UserPackage = () => {
                       </td>
                     </tr>
                   ))}
-                  {!list.length && <tr><td colSpan={7} className="py-12 text-center text-sm text-gray-400">{all.length ? "No packages match." : "No packages for this student's category."}</td></tr>}
+                  {!list.length && <tr><td colSpan={8} className="py-12 text-center text-sm text-gray-400">{all.length ? "No packages match." : "No packages for this student's category."}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -316,7 +333,7 @@ const UserPackage = () => {
             <button onClick={enroll} disabled={actionLoading} className="a-btn primary !py-2">{actionLoading ? "Selling…" : price !== "" && Number.isFinite(Number(price)) ? `Sell for ${Number(price)} EGP` : "Sell"}</button>
           </>}
         >
-          <p className="mb-3"><b>{confirmPkg.name}</b> for <b>{student?.name}</b> — adds {confirmPkg.number} {confirmPkg.type} to the balance.</p>
+          <p className="mb-3"><b>{confirmPkg.name}</b>{confirmPkg.courseName ? <> (course <b>{confirmPkg.courseName}</b>)</> : null} for <b>{student?.name}</b> — adds {confirmPkg.number} {confirmPkg.type} to the balance.</p>
           <div className="mb-3">
             <label className="a-lbl-f">Payment method</label>
             <select value={selectedPaymentMethod} onChange={(e) => setSelectedPaymentMethod(e.target.value)} className={`a-inp ${selectedPaymentMethod ? "" : "!border-amber-300"}`} aria-label="Payment method">
