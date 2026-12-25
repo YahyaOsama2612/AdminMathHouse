@@ -23,14 +23,18 @@ const EditCategory = () => {
   const { putData, loading: saving } = usePut(`/api/admin/category/${id}`);
 
   // كل الـ Categories ما عدا الحالية (عشان ما ينفعش تختار نفسها Parent)
+  // "None" makes it a main category. Its own sub-categories (at any depth) can't be its parent.
   const parentOptions = useMemo(() => {
     const list = categoriesRes?.data?.data || [];
-    return list
-      .filter((cat) => cat.id !== id)
-      .map((cat) => ({
-        value: cat.id,
-        label: cat.name,
-      }));
+    const below = new Set([id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      list.forEach((c) => { if (c.parentCategoryId && below.has(c.parentCategoryId) && !below.has(c.id)) { below.add(c.id); grew = true; } });
+    }
+    return [
+      { value: "", label: "None — main category (no parent)" },
+      ...list.filter((cat) => !below.has(cat.id)).map((cat) => ({ value: cat.id, label: cat.name })),
+    ];
   }, [categoriesRes, id]);
 
   const fields = useMemo(
@@ -55,8 +59,10 @@ const EditCategory = () => {
         label: "Parent Category (Optional)",
         type: "select",
         options: parentOptions,
+        clearable: true,
+        placeholder: "None — main category (no parent)",
         section: "General Information",
-        helperText: "Leave empty if this is a main category",
+        helperText: "Choose None (or clear it with ×) to make this a main category",
       },
       {
         name: "image",

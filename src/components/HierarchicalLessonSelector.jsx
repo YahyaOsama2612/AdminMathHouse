@@ -3,6 +3,8 @@ import { Plus } from "lucide-react";
 import LessonSelectionRow from "./LessonSelectionRow";
 
 const EMPTY_LESSONS = [];
+let rowKey = 0;
+const newKey = () => `row-${++rowKey}`;
 
 const HierarchicalLessonSelector = ({
   value,
@@ -40,7 +42,7 @@ const HierarchicalLessonSelector = ({
         });
       });
 
-      const initialRowsData = Object.values(grouped);
+      const initialRowsData = Object.values(grouped).map((r) => ({ ...r, _key: newKey() }));
       setRows(initialRowsData);
 
       const initialIdsState = {};
@@ -64,7 +66,7 @@ const HierarchicalLessonSelector = ({
       onChange(allIds, fullDetailsArray);
     } else {
       if (rows.length === 0) {
-        setRows([{}]);
+        setRows([{ _key: newKey() }]);
       }
     }
   }, [initialLessons]);
@@ -103,15 +105,15 @@ const HierarchicalLessonSelector = ({
     });
   };
 
-  const addRow = () => setRows([...rows, {}]);
+  const addRow = () => setRows([...rows, { _key: newKey() }]);
 
   const removeRow = (index) => {
     const newRows = rows.filter((_, i) => i !== index);
     setRows(newRows);
 
     setSelectedIdsPerRow((prev) => {
-      const newState = { ...prev };
-      delete newState[index];
+      const newState = {};
+      Object.keys(prev).map(Number).filter((i) => i !== index).sort((a, b) => a - b).forEach((i) => { newState[i > index ? i - 1 : i] = prev[i]; });
       const allIds = Array.from(new Set(Object.values(newState).flat()));
 
       const updatedRowsDetails = newRows.map((row, idx) => ({
@@ -131,7 +133,7 @@ const HierarchicalLessonSelector = ({
     <div className="space-y-4 w-full">
       {rows.map((rowData, index) => (
         <LessonSelectionRow
-          key={index}
+          key={rowData._key || index}
           index={index}
           initialData={rowData}
           onUpdate={(idx, ids, fullInfo) => handleUpdateRow(idx, ids, fullInfo)}

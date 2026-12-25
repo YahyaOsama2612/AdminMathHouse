@@ -27,6 +27,21 @@ const LessonSelectionRow = ({
     selectedLessonIds: extractLessonIds(initialData.selectedLessons),
   });
 
+  // the edit page fills the row after it is shown → take those values when they arrive
+  const initKey = [initialData.categoryId, initialData.subCategoryId, initialData.courseId, (initialData.chapterIds || []).join(","), extractLessonIds(initialData.selectedLessons).join(",")].join("|");
+  const lastInit = useRef(initKey);
+  useEffect(() => {
+    if (initKey === lastInit.current) return;
+    lastInit.current = initKey;
+    setSelections({
+      categoryId: initialData.categoryId || "",
+      subCategoryId: initialData.subCategoryId || "",
+      courseId: initialData.courseId || "",
+      chapterIds: initialData.chapterIds || [],
+      selectedLessonIds: extractLessonIds(initialData.selectedLessons),
+    });
+  }, [initKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [options, setOptions] = useState({
     categories: [],
     subCategories: [],
@@ -34,6 +49,12 @@ const LessonSelectionRow = ({
     chapters: [],
     lessons: [],
   });
+
+  // { categoryId, count } once the sub-categories of the chosen category are known
+  const [subsFor, setSubsFor] = useState(null);
+  const noSubs = !!selections.categoryId && subsFor?.categoryId === selections.categoryId && subsFor.count === 0;
+  // where the courses come from: the sub-category, or the category itself when it has none
+  const courseCategory = selections.subCategoryId || (noSubs ? selections.categoryId : "");
 
   const [isLoading, setIsLoading] = useState({
     categories: false,
@@ -66,6 +87,7 @@ const LessonSelectionRow = ({
 
   // 2. Fetch Sub-Categories using Query Parameter (?categoryId=ID)
   useEffect(() => {
+    setSubsFor(null);
     if (!selections.categoryId) {
       setOptions((prev) => ({
         ...prev,
@@ -87,7 +109,8 @@ const LessonSelectionRow = ({
             value: sub.id,
             label: sub.name,
           })) || [];
-        setOptions((prev) => ({ ...prev, subCategories: formatted }));
+        setOptions((prev) => ({ ...prev, subCategories: formatted.sort(byLabel) }));
+        setSubsFor({ categoryId: selections.categoryId, count: formatted.length });
       } catch (err) {
         console.error("Error fetching sub-categories:", err);
       } finally {
@@ -97,9 +120,9 @@ const LessonSelectionRow = ({
     fetchSubCategories();
   }, [selections.categoryId]);
 
-  // 3. Fetch Courses when subCategoryId changes
+  // 3. Fetch Courses — of the sub-category, or of the category itself when it has no sub-categories
   useEffect(() => {
-    if (!selections.subCategoryId) {
+    if (!courseCategory) {
       setOptions((prev) => ({
         ...prev,
         courses: [],
@@ -112,14 +135,14 @@ const LessonSelectionRow = ({
       setIsLoading((prev) => ({ ...prev, courses: true }));
       try {
         const res = await api.get(
-          `/api/admin/session/select/course/${selections.subCategoryId}`,
+          `/api/admin/session/select/course/${courseCategory}`,
         );
         const formatted =
           res.data?.data?.courses.map((c) => ({
             value: c.id,
             label: c.name,
           })) || [];
-        setOptions((prev) => ({ ...prev, courses: formatted }));
+        setOptions((prev) => ({ ...prev, courses: formatted.sort(byLabel) }));
       } catch (err) {
         console.error(err);
       } finally {
@@ -127,7 +150,7 @@ const LessonSelectionRow = ({
       }
     };
     fetchCourses();
-  }, [selections.subCategoryId]);
+  }, [courseCategory]);
 
   // 4. Fetch Chapters when courseId changes
   useEffect(() => {
@@ -274,8 +297,8 @@ const LessonSelectionRow = ({
           />
         </div>
 
-        {/* Sub-Category */}
-        <div className="space-y-1 md:col-span-2 min-w-0">
+        {/* Sub-Category — hidden when the category has none (its courses are listed straight away) */}
+        {!noSubs && <div className="space-y-1 md:col-span-2 min-w-0">
           <label className="text-[11px] font-bold text-slate-500">
             Sub-Category
           </label>
@@ -293,17 +316,17 @@ const LessonSelectionRow = ({
             }
             onChange={(val) => updateField("subCategoryId", val?.value || "")}
           />
-        </div>
+        </div>}
 
         {/* Course */}
-        <div className="space-y-1 md:col-span-2 min-w-0">
+        <div className={`space-y-1 ${noSubs ? "md:col-span-4" : "md:col-span-2"} min-w-0`}>
           <label className="text-[11px] font-bold text-slate-500">Course</label>
           <Select
             isLoading={isLoading.courses}
             placeholder={
-              isLoading.courses ? "Fetching courses..." : "Select Course..."
+              isLoading.courses ? "Fetching courses..." : !courseCategory ? "Pick the sub-category first" : options.courses.length ? "Select Course..." : "No courses here"
             }
-            isDisabled={!selections.subCategoryId || isLoading.courses}
+            isDisabled={!courseCategory || isLoading.courses}
             options={options.courses}
             value={
               options.courses.find(

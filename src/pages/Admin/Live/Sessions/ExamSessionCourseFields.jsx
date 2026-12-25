@@ -23,12 +23,16 @@ const ExamSessionCourseFields = ({
       ? `/api/admin/session/select/sub-category?categoryId=${categoryId}`
       : "",
   );
+  // a category with no sub-categories: its courses are listed straight away (Subcategory is hidden)
+  const subsKnown = !!categoryId && !subCategoriesLoading && !subCategoriesError && !!subCategoriesResponse;
+  const noSubs = subsKnown && (subCategoriesResponse?.data?.subCategories || []).length === 0;
+  const courseCategory = subCategoryId || (noSubs ? categoryId : "");
   const {
     data: coursesResponse,
     loading: coursesLoading,
     error: coursesError,
   } = useGet(
-    subCategoryId ? `/api/admin/session/select/course/${subCategoryId}` : "",
+    courseCategory ? `/api/admin/session/select/course/${courseCategory}` : "",
   );
 
   const categoryOptions = useMemo(
@@ -59,7 +63,7 @@ const ExamSessionCourseFields = ({
   );
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div className={`grid grid-cols-1 ${noSubs ? "md:grid-cols-2" : "md:grid-cols-3"} gap-4`}>
       <div>
         <label className="a-lbl-f">Category</label>
         <Select
@@ -83,7 +87,7 @@ const ExamSessionCourseFields = ({
         )}
       </div>
 
-      <div>
+      {!noSubs && <div>
         <label className="a-lbl-f">Subcategory</label>
         <Select
           options={subCategoryOptions}
@@ -106,7 +110,7 @@ const ExamSessionCourseFields = ({
         {subCategoriesError && (
           <p className="text-xs font-semibold text-red-600 mt-1">Could not load subcategories.</p>
         )}
-      </div>
+      </div>}
 
       <div>
         <label className="a-lbl-f">Course</label>
@@ -119,7 +123,7 @@ const ExamSessionCourseFields = ({
           }
           onChange={(option) => onChange("examCourseId", option?.value || "")}
           isLoading={coursesLoading}
-          isDisabled={!subCategoryId || coursesLoading || Boolean(coursesError)}
+          isDisabled={!courseCategory || coursesLoading || Boolean(coursesError)}
           isClearable
           placeholder="Select course…"
           styles={SELECT_STYLES}
